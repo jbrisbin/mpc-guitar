@@ -1,0 +1,164 @@
+# MPC Guitar
+
+A Rust DSP starter project for a guitar-pedal insert effect on Akai MPC
+standalone hardware, by **Jon Brisbin**. A thin C++ shell uses the official
+[inMusic MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk),
+not a desktop VST SDK or a firmware modification.
+
+The starting effect is deliberately small: stereo gain → low-pass tone control
+→ dry/wet mix. It loads dry (Mix = 0%), so the default sound is unchanged.
+There is no distortion, amp model, cabinet simulation, or pedal chain yet.
+
+## Requirements
+
+- Git and Python **3.9+**, including the `venv` module and pip.
+- Rust installed through [rustup](https://rustup.rs/), with `cargo` and `rustc`
+  on PATH. `rust-toolchain.toml` pins Rust **1.100.1** and both MPC ARM targets.
+- macOS, Linux, or Windows. The optional Makefile shortcuts require GNU Make
+  and a Unix-like shell (macOS/Linux); direct Python commands work on Windows.
+- Internet access for the first build. The SDK automatically installs the Zig
+  C++ cross-compiler in its private `.sdk-tools/` directory if Zig is not already
+  available. No JUCE, Steinberg SDK, Docker, or ARM toolchain installation is needed.
+- For hardware testing: **MPC OS 3.10.1 or later**, with Preferences →
+  Enhancements (Beta) → **Enable Enhancements** and **External Plugin Support**
+  switched on. MPC OS 3.10 is not sufficient.
+
+## Get started
+
+From the repository root:
+
+```sh
+python3 tools/build.py --setup-sdk
+rustup toolchain install
+python3 tools/build.py
+```
+
+Use `python` instead of `python3` if that is your Python command on Windows.
+Clone this repository normally; no Git submodules are required. `make setup`
+(or the first build) downloads SDK **1.1** into the ignored
+`vendor/mpc-plugin-builder-sdk/` directory and checks out revision
+`c2a720c87dd68cec2d95fe0382099f9b279c3707`, pinned in `tools/build.py`.
+Subsequent builds verify that revision without accessing the network. A checkout
+at a different revision is rejected, not overwritten. This also lets the SDK
+and project use different Git object formats.
+
+The full build creates native test code, both MPC ARM libraries, touchscreen
+and Q-Link skins, and `version.xml`, then validates the installable folder:
+
+`plugins/MPC Guitar/build/Jon Brisbin - VST - MPC Guitar/`
+
+Both ARM builds are included so you do not have to choose an MPC model now.
+The native library is for testing on your computer, not installation on the MPC.
+
+## Daily commands
+
+```sh
+make build       # Native + ARM32 + ARM64, generated skins, validation
+make test        # Rust DSP tests + SDK host simulator, write build/test.wav
+make package     # Full build + host tests, then an installable zip
+```
+
+`make native` is a fast compile/parameter-dump check. `make validate` rebuilds
+and explicitly reruns validation. To select a Python interpreter, use
+`make PYTHON=python`.
+
+Without Make, run these from the repository root after the full build:
+
+```sh
+cargo test --locked --manifest-path "plugins/MPC Guitar/dsp/Cargo.toml" --target-dir "plugins/MPC Guitar/build/rust"
+vendor/mpc-plugin-builder-sdk/.sdk-tools/host_sim "plugins/MPC Guitar/build/native/mpc-guitar.so" test --seconds 3 --wav "plugins/MPC Guitar/build/test.wav"
+python3 vendor/mpc-plugin-builder-sdk/tools/package.py "plugins/MPC Guitar"
+```
+
+For the host simulator command, replace `.so` with `.dylib` on macOS; on Windows,
+use `host_sim.exe` and `.dll`. The zip is written to
+`plugins/MPC Guitar/dist/mpc-guitar-1.0.0-mpc.zip`.
+
+The host simulator checks MPC-style loading, parameter automation, varying
+block sizes, in-place audio, state round-trips, and finite output. It is not an
+MPC touchscreen renderer or a replacement for listening and testing on hardware.
+Rust and SDK source are pinned. The SDK currently chooses its Zig version
+automatically, so this is not a fully locked, bit-for-bit build environment.
+
+Use **this repository's `tools/build.py`**, not the SDK's build script directly:
+it compiles the Rust static library for each architecture and links it into the
+SDK shell, then reuses the SDK's skins, manifest, and validation steps without
+changing the SDK source. Supported targets are `all` (default), `native`,
+`arm32`, and `arm64`, using Zig; for example, `python3 tools/build.py --target
+native --debug` includes debug information in both languages. The optional SDK
+desktop-bundle, GCC, and Docker build modes are not integrated with Rust here.
+Linux native and both ARM builds are verified; macOS and Windows native builds
+still need validation on those platforms.
+
+## Author your pedal
+
+- [`plugins/MPC Guitar/dsp/src/lib.rs`](plugins/MPC%20Guitar/dsp/src/lib.rs):
+  **author the pedal sound here**. Rust handles gain, filtering, smoothing, and
+  mixing. Tests exercise the public C interface with known audio signals.
+- [`plugins/MPC Guitar/src/MPCGuitar.cpp`](plugins/MPC%20Guitar/src/MPCGuitar.cpp):
+  the thin SDK shell: parameter declarations, presets, saved state, and host
+  callbacks. It passes planar audio buffers and parameter values to Rust.
+- [`plugins/MPC Guitar/src/mpc_guitar_dsp.h`](plugins/MPC%20Guitar/src/mpc_guitar_dsp.h):
+  the C interface and fixed-size state layout shared with Rust's `#[repr(C)]`
+  state. Keep the layouts identical if adding DSP state fields.
+- [`plugins/MPC Guitar/ui.json`](plugins/MPC%20Guitar/ui.json): the single `MAIN`
+  page with Gain, Tone, and Mix controls; generated into the MPC's native skin format.
+- [`plugins/MPC Guitar/plugin.json`](plugins/MPC%20Guitar/plugin.json): identity,
+  version, library paths, and MPC Sample knob mapping.
+- [`plugins/MPC Guitar/README.md`](plugins/MPC%20Guitar/README.md): parameter and
+  install reference included in the packaged zip.
+- [`vendor/mpc-plugin-builder-sdk/docs/dsp-cookbook.md`](vendor/mpc-plugin-builder-sdk/docs/dsp-cookbook.md):
+  C++ DSP examples for reference; the SDK's C++ helpers are not Rust libraries.
+
+Keep UID **`JGZ1`** identical in the manifest and C++. Once you start saving MPC
+projects, preserve the parameter IDs (`gain`, `tone`, `mix`) and their order;
+append new parameters rather than inserting or renaming them. Keep presets,
+UI controls, and knob mappings in sync. Parameter 0 must remain side-effect-free
+because the MPC nudges it during load.
+
+The Rust crate uses `no_std`, has no external crates or heap allocator, and
+uses the same C `expf`/`powf` math functions as the previous C++ implementation.
+The C++ shell owns fixed-size DSP state separately for every plugin instance.
+Raw audio pointers support the MPC's in-place buffers; do not turn aliased
+input/output buffers into simultaneous Rust slices or references.
+
+Never allocate memory, lock, log, access files, or panic in the audio callback.
+Future buffers must be prepared outside processing, not allocated per block.
+Handle the actual frame count and smooth audible parameter changes. Rust uses
+abort-on-panic (including an abort-only exception personality for precompiled
+core); bugs terminate the host rather than unwinding across the C boundary.
+Rust does not isolate the plugin from the MPC. The example supports stereo
+in-place processing; Gain affects only the wet path, not the dry signal.
+
+## Test on an MPC
+
+1. Run `make package` (or the full build and simulator commands above).
+2. Copy the whole **Jon Brisbin - VST - MPC Guitar** folder from `build/` into
+   **VST2 Plugins** at the root of an SD card, USB drive, or MPC internal drive.
+   Keep its name and contents intact. Alternatively, extract the zip there;
+   copy only the plugin folder, not `INSTALL.txt` or the top-level README.
+3. On MPC OS **3.10.1+**, enable **Enable Enhancements** and
+   **External Plugin Support** under Preferences → Enhancements (Beta).
+4. Add **MPC Guitar** from **External Plugins** to an insert slot. Start at a
+   low monitoring level; raise Mix to hear the example processing.
+5. Check all three controls and presets, save/reload a project, and watch CPU.
+   After replacing a build, remove and re-add the effect; restart if skins changed.
+
+Third-party plugins run inside the MPC process and are not supported by
+inMusic. Save your work before testing. A bad plugin can crash the MPC; remove
+its folder from `VST2 Plugins` to recover. No hardware or network installation
+is performed by any of this project's Make targets.
+
+The effect also targets **MPC Sample Knob FX** on firmware **1.4.0+**: enable
+MIDI Config → Dev Enhancements (Beta) → Custom Plug-In Support, and copy the
+plugin folder to `VST2 Plugins` on its microSD card through SD Card Access mode.
+Knobs 1–3 map to Gain, Tone, Mix; SHIFT knobs are unassigned. See the SDK's
+[`docs/knob-fx.md`](vendor/mpc-plugin-builder-sdk/docs/knob-fx.md) for the full procedure.
+
+## License
+
+The starter derives from the SDK's MIT-licensed effect template and framework.
+The copyright and MIT notice are retained in the plugin README, which is
+included in distribution archives. The SDK retains its own
+[`LICENSE`](vendor/mpc-plugin-builder-sdk/LICENSE). No proprietary firmware or
+Steinberg SDK files are required.
