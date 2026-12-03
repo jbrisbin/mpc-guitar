@@ -84,7 +84,7 @@ python3 vendor/mpc-plugin-builder-sdk/tools/package.py "plugins/MPC Guitar"
 
 For the native library paths, replace `.so` with `.dylib` on macOS; on Windows,
 use `host_sim.exe` and `.dll`. The zip is written to
-`plugins/MPC Guitar/dist/mpc-guitar-1.0.0-mpc.zip`.
+`plugins/MPC Guitar/dist/mpc-guitar-1.1.0-mpc.zip`.
 
 The host simulator checks MPC-style loading, parameter automation, varying
 block sizes, in-place audio, state round-trips, and finite output. It is not an
