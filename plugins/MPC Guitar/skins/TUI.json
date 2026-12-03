@@ -647,7 +647,7 @@
                                     },
                                     "type": "Text",
                                     "handleName": "Data",
-                                    "text": "GAIN / TONE / MIX"
+                                    "text": "GAIN / TONE / MIX / CAB"
                                 }
                             },
                             "handle remapping": {
@@ -689,7 +689,7 @@
                                 "showWhenDataModelInvalid": "Hide",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "176 220 240 286"
+                                "bounds": "100 220 240 286"
                             }
                         },
                         {
@@ -727,7 +727,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "188 478 216 24"
+                                "bounds": "112 478 216 24"
                             }
                         },
                         {
@@ -756,7 +756,7 @@
                                 "showWhenDataModelInvalid": "Hide",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "520 184 240 286"
+                                "bounds": "380 184 240 286"
                             }
                         },
                         {
@@ -794,7 +794,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "532 442 216 24"
+                                "bounds": "392 442 216 24"
                             }
                         },
                         {
@@ -823,7 +823,7 @@
                                 "showWhenDataModelInvalid": "Hide",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "864 248 240 286"
+                                "bounds": "660 248 240 286"
                             }
                         },
                         {
@@ -861,7 +861,74 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "876 506 216 24"
+                                "bounds": "672 506 216 24"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Cab",
+                                "type": "pedalUni",
+                                "data": {
+                                    "version": 1,
+                                    "handleName": "Data"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": [
+                                    {
+                                        "key": "Data",
+                                        "value": "Parameter 3"
+                                    }
+                                ]
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "Yes",
+                                "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "940 216 240 286"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Cab units",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Regular",
+                                            "height": 15.0
+                                        },
+                                        "colour": "ff665d50",
+                                        "justification": "horizontallyCentred verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Data",
+                                    "text": "IR  /  CABINET"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "952 474 216 24"
                             }
                         },
                         {
@@ -886,7 +953,7 @@
                                     },
                                     "type": "Text",
                                     "handleName": "Data",
-                                    "text": "GAIN  /  TONE  /  MIX"
+                                    "text": "GAIN  /  TONE  /  MIX  /  CAB"
                                 }
                             },
                             "handle remapping": {
@@ -943,7 +1010,7 @@
                     ]
                 },
                 "qlinkBoundsData": [
-                    "160 168 960 382"
+                    "84 168 1112 382"
                 ]
             }
         ]

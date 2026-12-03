@@ -17,10 +17,14 @@ and truncated to 1 s.
 
 ## Controls and presets
 
-The MPC touchscreen has one **MAIN** page; Gain, Tone, and Mix form a single
-Q-Link row group. **Cab** is not on the touchscreen skin yet: select it with
-Q-Link 16 (Screen mode), Q-Link 4 (Program mode), or the parameter list. Its custom pedal skin uses an ivory background, burgundy
-accents, and three staggered rotary controls. Mix is a knob, not a fader.
+The MPC touchscreen has one **MAIN** page; Gain, Tone, Mix, and Cab form a
+single Q-Link row group (Q-Links 13–16 in Screen mode, 1–4 in Program mode).
+Its custom pedal skin uses an ivory background, burgundy accents, and four
+staggered rotary controls. Mix is a knob, not a fader. **Cab** is a knob too:
+turning or dragging it moves through Direct and then the embedded IRs, and its
+value shows the selected name. The knob artwork sweeps smoothly while the
+plugin rounds its position to the nearest choice. Double-tap or Enter opens the
+large knob editor, not a list.
 
 | Parameter | Range | Default | Purpose |
 | --- | --- | --- | --- |
@@ -109,17 +113,25 @@ copies in `build/`. The faceplate artwork was generated with Amp Painter;
 the knob strips use the pinned SDK's MIT-licensed `make_ui_kit.py` renderer
 (`render_knob(152, 127, theme, bipolar)`, accent `ff801e35`, track `ffb7a58b`).
 
-In `TUI.json`, the MAIN tab's `componentsData` contains Gain, Tone, and Mix.
-Each has explicit `x y width height` bounds and maps `Data` to `Parameter 0`,
-`Parameter 1`, or `Parameter 2`. Move these bounds to reposition controls;
-move the corresponding unit caption too. Keep `qlinkBoundsData` enclosing
-all three controls evenly. Coordinates are relative to the 1280 × 628 tab,
-not the whole MPC screen. Knob film strips draw at native size, so changing
-their bounds alone does not resize the artwork.
+In `TUI.json`, the MAIN tab's `componentsData` contains Gain, Tone, Mix, and
+Cab. Each has explicit `x y width height` bounds and maps `Data` to
+`Parameter 0`, `Parameter 1`, `Parameter 2`, or `Parameter 3`. Move these
+bounds to reposition controls; move the corresponding unit caption too. Keep
+`qlinkBoundsData` enclosing all four controls evenly (16 px on every side).
+Coordinates are relative to the 1280 × 628 tab, not the whole MPC screen. Knob
+film strips draw at native size, so changing their bounds alone does not resize
+the artwork.
 
 The `pedalBi` and `pedalUni` component definitions provide live names/values,
 focus feedback, vertical touch dragging, and double-tap / Enter editors.
 Keep their actions and handle remapping when changing their appearance.
+Cab reuses `pedalUni`. It has no `replacementStrings` entry because its
+choice list depends on the files in `irs/` at build time, and an entry must
+list exactly as many strings as the parameter has choices. Without one, the
+MPC shows the plugin's own display text (the IR name), and the framework
+rounds the knob's 0–1 position to the nearest choice. A `MenuOverlay` list needs
+`replacementStrings`, so add one only if the IR set is fixed, and update it
+whenever `irs/` changes.
 **Preserve key order and the two consecutive `version` keys in each
 KnobOverlay's data.** The firmware expects both; a normal JSON parse/write
 round-trip discards the first and can break overlay loading.
