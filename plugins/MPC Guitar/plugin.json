@@ -14,10 +14,12 @@
     { "parameter": 1, "label": "Tone" },
     { "parameter": 2, "label": "Mix" }
   ],
-  "shiftKnobs": [],
+  "shiftKnobs": [
+    { "parameter": 3, "label": "Cab" }
+  ],
   "file32": "VST/mpc-guitar-arm32.so",
   "file64": "VST/mpc-guitar-arm64.so",
-  "description": "A stereo guitar-pedal development starter with gain, low-pass tone, and dry/wet mix. Loads dry; no amp or pedal model is implemented yet.",
+  "description": "A stereo impulse-response (cabinet) convolver with selectable embedded IRs, wet gain, low-pass tone, and dry/wet mix.",
   "author": "MPC Guitar contributors",
   "url": "",
   "license": "MIT"

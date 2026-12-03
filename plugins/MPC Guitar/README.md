@@ -4,30 +4,41 @@ An open-source insert effect plugin for Akai MPC standalone hardware.
 The DSP is written in Rust, with a thin C++ shell retaining the official SDK's
 parameters, presets, plugin loading, and saved-state support.
 
-This is an editable guitar-pedal development starter, not a finished pedal
-emulation. Stereo input passes through gain and a one-pole low-pass tone
-control on the wet path, then blends with the dry input. It loads at **0% Mix**
-for unchanged dry audio. Raise Mix to hear the processing. No distortion,
-amp, cabinet, modulation, or delay model is implemented yet.
+It is an impulse-response (IR) convolver for guitar cabinets. On the wet path,
+stereo input is convolved with the selected IR, then goes through gain and a
+one-pole low-pass tone control, then blends with the dry input. It loads at
+**100% Mix** with the first embedded IR selected. Convolution adds **no
+latency**. No distortion or amp model is implemented yet; put an amp or
+drive before it.
+
+IRs are WAV files embedded at build time from `irs/` (see `irs/README.md`).
+Each is mixed to mono, resampled to the MPC's rate, normalised to unit energy,
+and truncated to 1 s.
 
 ## Controls and presets
 
-The MPC touchscreen has one **MAIN** page; Gain, Tone, and Mix form a single
-Q-Link row group. Its custom pedal skin uses an ivory background, burgundy
-accents, and three staggered rotary controls. Mix is a knob, not a fader.
+The MPC touchscreen has one **MAIN** page; Gain, Tone, Mix, and Cab form a
+single Q-Link row group (Q-Links 13–16 in Screen mode, 1–4 in Program mode).
+Its custom pedal skin uses an ivory background, burgundy accents, and four
+staggered rotary controls. Mix is a knob, not a fader. **Cab** is a knob too:
+turning or dragging it moves through Direct and then the embedded IRs, and its
+value shows the selected name. The knob artwork sweeps smoothly while the
+plugin rounds its position to the nearest choice. Double-tap or Enter opens the
+large knob editor, not a list.
 
 | Parameter | Range | Default | Purpose |
 | --- | --- | --- | --- |
 | Gain | −24 to +24 dB | 0 dB | Wet-path level; does not affect dry audio |
 | Tone | 0–100 | 100 | Wet-path low-pass cutoff; 0 = 100 Hz, 100 = 20 kHz, limited below Nyquist |
-| Mix | 0–100% | 0% | Dry/wet blend; 0% passes the input unchanged |
+| Mix | 0–100% | 100% | Dry/wet blend; 0% passes the input unchanged |
+| Cab | Direct, then `irs/` files | first IR | Impulse response; Direct = no convolution. Changes crossfade over ~12 ms |
 
 Tone displays its logarithmic knob position multiplied by 100, rounded to the
 nearest integer. The midpoint (50) is about 1.41 kHz; only the display changes,
 not the internal 100–20,000 Hz range, DSP, automation mapping, or saved state.
 
-Programs: **Clean** (Tone 100, dry), **Warm** (Tone 61 / 2,500 Hz, fully wet),
-and **Dark** (Tone 39 / 800 Hz, fully wet). All start at 0 dB gain. Positive
+Programs: **Clean** (Tone 100), **Warm** (Tone 61 / 2,500 Hz), and **Dark**
+(Tone 39 / 800 Hz), all fully wet with the first IR at 0 dB gain. Positive
 Gain can clip on loud inputs; this starter has no output limiter. DSP is
 lightweight, but actual MPC CPU use and latency must be checked on hardware.
 
@@ -74,15 +85,19 @@ reselected if the host also matches manufacturer information.
 Also compatible with **MPC Sample Knob FX** (firmware **1.4.0+**): enable
 MIDI Config → Dev Enhancements (Beta) → Custom Plug-In Support, then install
 through the microSD card in SD Card Access mode. Knobs 1–3 are **Gain**, **Tone**,
-and **Mix**; SHIFT knobs are unassigned. The Sample has no plugin edit screen.
+and **Mix**; SHIFT + knob 1 is **Cab**. The Sample has no plugin edit screen.
 
 ## Project layout
 
 - `plugin.json` - manifest (name, manufacturer, uid). The `uid` must match the C++ `uniqueId`.
-- `dsp/src/lib.rs` - Rust audio processing and DSP tests; author the pedal here.
+- `dsp/src/lib.rs` - Rust audio processing (partitioned convolution, IR
+  resampling and preparation, tone, mix) and DSP tests.
+- `dsp/src/fft.rs` - fixed-size, allocation-free FFT used by the convolver.
+- `irs/` - impulse-response WAV files embedded into the plugin at build time.
 - `dsp/Cargo.toml` and `dsp/Cargo.lock` - dependency-free Rust static library.
-- `src/MPCGuitar.cpp` - thin SDK shell (parameters, presets, host callbacks).
-- `src/mpc_guitar_dsp.h` - C ABI functions and state layout shared with Rust.
+- `src/MPCGuitar.cpp` - SDK shell: parameters, presets, host callbacks, and IR
+  housekeeping (decoding, per-rate preparation, memory, IR selection).
+- `src/mpc_guitar_dsp.h` - C ABI shared with Rust; Rust state is an opaque block.
 - `skins/TUI.json` - custom touchscreen layout, control bounds, and parameter bindings.
 - `skins/Q-Links.json` - hardware knob mapping; independent of touchscreen positions.
 - `skins/background.png` - 1280 × 628 faceplate image, without baked-in controls.
@@ -98,17 +113,25 @@ copies in `build/`. The faceplate artwork was generated with Amp Painter;
 the knob strips use the pinned SDK's MIT-licensed `make_ui_kit.py` renderer
 (`render_knob(152, 127, theme, bipolar)`, accent `ff801e35`, track `ffb7a58b`).
 
-In `TUI.json`, the MAIN tab's `componentsData` contains Gain, Tone, and Mix.
-Each has explicit `x y width height` bounds and maps `Data` to `Parameter 0`,
-`Parameter 1`, or `Parameter 2`. Move these bounds to reposition controls;
-move the corresponding unit caption too. Keep `qlinkBoundsData` enclosing
-all three controls evenly. Coordinates are relative to the 1280 × 628 tab,
-not the whole MPC screen. Knob film strips draw at native size, so changing
-their bounds alone does not resize the artwork.
+In `TUI.json`, the MAIN tab's `componentsData` contains Gain, Tone, Mix, and
+Cab. Each has explicit `x y width height` bounds and maps `Data` to
+`Parameter 0`, `Parameter 1`, `Parameter 2`, or `Parameter 3`. Move these
+bounds to reposition controls; move the corresponding unit caption too. Keep
+`qlinkBoundsData` enclosing all four controls evenly (16 px on every side).
+Coordinates are relative to the 1280 × 628 tab, not the whole MPC screen. Knob
+film strips draw at native size, so changing their bounds alone does not resize
+the artwork.
 
 The `pedalBi` and `pedalUni` component definitions provide live names/values,
 focus feedback, vertical touch dragging, and double-tap / Enter editors.
 Keep their actions and handle remapping when changing their appearance.
+Cab reuses `pedalUni`. It has no `replacementStrings` entry because its
+choice list depends on the files in `irs/` at build time, and an entry must
+list exactly as many strings as the parameter has choices. Without one, the
+MPC shows the plugin's own display text (the IR name), and the framework
+rounds the knob's 0–1 position to the nearest choice. A `MenuOverlay` list needs
+`replacementStrings`, so add one only if the IR set is fixed, and update it
+whenever `irs/` changes.
 **Preserve key order and the two consecutive `version` keys in each
 KnobOverlay's data.** The firmware expects both; a normal JSON parse/write
 round-trip discards the first and can break overlay loading.
@@ -123,8 +146,10 @@ Append new parameters and update the UI, presets, and Knob FX mappings together.
 Add your pedal processing in `dsp/src/lib.rs`; keep allocation, locks, logging,
 file access, and panics off the audio thread. The `no_std` DSP uses fixed storage,
 links no Rust allocator, and aborts instead of unwinding across the C interface.
-Keep its `#[repr(C)]` state layout in sync with `src/mpc_guitar_dsp.h`. Input
-and output audio buffers may alias; preserve raw-pointer in-place processing.
+The C++ shell allocates every buffer (sized by Rust's `*_floats` functions) in
+the constructor or `prepare()`. Keep `STATE_BYTES` in `lib.rs` equal to
+`MPC_GUITAR_DSP_STATE_BYTES`. Input and output audio buffers may alias;
+preserve raw-pointer in-place processing.
 
 ## License and attribution
 
