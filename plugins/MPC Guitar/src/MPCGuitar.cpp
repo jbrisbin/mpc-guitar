@@ -1,4 +1,4 @@
-// MPC Guitar - an MPC insert effect plugin by Jon Brisbin
+// MPC Guitar - an open-source MPC insert effect plugin
 //
 // Thin SDK shell: parameters, presets, host state, and the VST2 entry point.
 // Audio processing lives in dsp/src/lib.rs: gain -> low-pass tone -> dry/wet.
@@ -52,13 +52,22 @@ public:
         // "name" is what the MPC shows: keep it short (about 12 characters).
         // -------------------------------------------------------------------
         addParam(mpc::floatParam("gain", "Gain", -24.0f, 24.0f,    0.0f,    "dB", 1));
-        addParam(mpc::logParam  ("tone", "Tone", 100.0f, 20000.0f, 20000.0f, "Hz", 0));
+        addParam(mpc::logParam  ("tone", "Tone", 100.0f, 20000.0f, 20000.0f, "", 0));
         addParam(mpc::floatParam("mix",  "Mix",  0.0f,   100.0f,   0.0f,    "%",  0));
 
         // Optional built-in presets (plain values, in parameter order).
         addProgram("Clean", {0.0f, 20000.0f, 0.0f});
         addProgram("Warm",  {0.0f, 2500.0f,  100.0f});
         addProgram("Dark",  {0.0f, 800.0f,   100.0f});
+    }
+
+    bool formatValue(int index, float plainValue, std::string& out) override
+    {
+        if (index != kTone) return false;
+        // Scale the existing logarithmic knob position, not the frequency.
+        // Keep Hz internally so DSP, presets, and saved projects are unchanged.
+        out = std::to_string((int)std::lround(100.0f * param(kTone).toNormalised(plainValue)));
+        return true;
     }
 
     // Rust state has fixed storage owned by this instance; no DSP allocation.
@@ -100,7 +109,7 @@ private:
     {
         mpc::PluginInfo info;
         info.name         = "MPC Guitar";
-        info.vendor       = "Jon Brisbin";   // must match plugin.json "manufacturer"
+        info.vendor       = "MPC Guitar Project";   // must match plugin.json "manufacturer"
         info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
         info.version      = 1000;           // 1.0.0.0
         info.isInstrument = false;

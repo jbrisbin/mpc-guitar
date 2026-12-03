@@ -1,7 +1,7 @@
 # MPC Guitar
 
-A Rust DSP starter project for a guitar-pedal insert effect on Akai MPC
-standalone hardware, by **Jon Brisbin**. A thin C++ shell uses the official
+An open-source Rust DSP starter project for a guitar-pedal insert effect on
+Akai MPC standalone hardware. A thin C++ shell uses the official
 [inMusic MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk),
 not a desktop VST SDK or a firmware modification.
 
@@ -45,7 +45,7 @@ and project use different Git object formats.
 The full build creates native test code, both MPC ARM libraries, touchscreen
 and Q-Link skins, and `version.xml`, then validates the installable folder:
 
-`plugins/MPC Guitar/build/Jon Brisbin - VST - MPC Guitar/`
+`plugins/MPC Guitar/build/MPC Guitar Project - VST - MPC Guitar/`
 
 Both ARM builds are included so you do not have to choose an MPC model now.
 The native library is for testing on your computer, not installation on the MPC.
@@ -64,7 +64,7 @@ Rust is added to the login-shell PATH so later commands can use `cargo` and
 
 ```sh
 make build       # Native + ARM32 + ARM64, generated skins, validation
-make test        # Rust DSP tests + SDK host simulator, write build/test.wav
+make test        # Rust DSP + parameter display tests + SDK host simulator
 make package     # Full build + host tests, then an installable zip
 ```
 
@@ -76,11 +76,12 @@ Without Make, run these from the repository root after the full build:
 
 ```sh
 cargo test --locked --manifest-path "plugins/MPC Guitar/dsp/Cargo.toml" --target-dir "plugins/MPC Guitar/build/rust"
+python3 tools/test_plugin.py "plugins/MPC Guitar/build/native/mpc-guitar.so"
 vendor/mpc-plugin-builder-sdk/.sdk-tools/host_sim "plugins/MPC Guitar/build/native/mpc-guitar.so" test --seconds 3 --wav "plugins/MPC Guitar/build/test.wav"
 python3 vendor/mpc-plugin-builder-sdk/tools/package.py "plugins/MPC Guitar"
 ```
 
-For the host simulator command, replace `.so` with `.dylib` on macOS; on Windows,
+For the native library paths, replace `.so` with `.dylib` on macOS; on Windows,
 use `host_sim.exe` and `.dll`. The zip is written to
 `plugins/MPC Guitar/dist/mpc-guitar-1.0.0-mpc.zip`.
 
@@ -111,8 +112,11 @@ still need validation on those platforms.
 - [`plugins/MPC Guitar/src/mpc_guitar_dsp.h`](plugins/MPC%20Guitar/src/mpc_guitar_dsp.h):
   the C interface and fixed-size state layout shared with Rust's `#[repr(C)]`
   state. Keep the layouts identical if adding DSP state fields.
-- [`plugins/MPC Guitar/ui.json`](plugins/MPC%20Guitar/ui.json): the single `MAIN`
-  page with Gain, Tone, and Mix controls; generated into the MPC's native skin format.
+- [`plugins/MPC Guitar/skins/TUI.json`](plugins/MPC%20Guitar/skins/TUI.json): the
+  hand-written `MAIN` page with freely positioned Gain, Tone, and Mix knobs.
+  `skins/background.png` is the faceplate artwork; `skins/Q-Links.json` preserves
+  the hardware mapping. The SDK copies these files verbatim, without generating
+  a grid layout. See the plugin README's **Editing the skin** section.
 - [`plugins/MPC Guitar/plugin.json`](plugins/MPC%20Guitar/plugin.json): identity,
   version, library paths, and MPC Sample knob mapping.
 - [`plugins/MPC Guitar/README.md`](plugins/MPC%20Guitar/README.md): parameter and
@@ -143,7 +147,7 @@ in-place processing; Gain affects only the wet path, not the dry signal.
 ## Test on an MPC
 
 1. Run `make package` (or the full build and simulator commands above).
-2. Copy the whole **Jon Brisbin - VST - MPC Guitar** folder from `build/` into
+2. Copy the whole **MPC Guitar Project - VST - MPC Guitar** folder from `build/` into
    **VST2 Plugins** at the root of an SD card, USB drive, or MPC internal drive.
    Keep its name and contents intact. Alternatively, extract the zip there;
    copy only the plugin folder, not `INSTALL.txt` or the top-level README.
@@ -153,6 +157,11 @@ in-place processing; Gain affects only the wet path, not the dry signal.
    low monitoring level; raise Mix to hear the example processing.
 5. Check all three controls and presets, save/reload a project, and watch CPU.
    After replacing a build, remove and re-add the effect; restart if skins changed.
+
+For builds made before the manufacturer was renamed, back up your MPC projects
+and remove the previous plugin folder before installing the renamed folder.
+Do not leave two copies with the same UID installed. See the plugin README's
+update notes; existing projects may require the insert to be reselected.
 
 Third-party plugins run inside the MPC process and are not supported by
 inMusic. Save your work before testing. A bad plugin can crash the MPC; remove

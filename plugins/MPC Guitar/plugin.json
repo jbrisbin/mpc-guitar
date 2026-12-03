@@ -1,6 +1,6 @@
 {
   "name": "MPC Guitar",
-  "manufacturer": "Jon Brisbin",
+  "manufacturer": "MPC Guitar Project",
   "version": "1.0.0",
   "format": "vst2",
   "kind": "effect",
@@ -18,7 +18,7 @@
   "file32": "VST/mpc-guitar-arm32.so",
   "file64": "VST/mpc-guitar-arm64.so",
   "description": "A stereo guitar-pedal development starter with gain, low-pass tone, and dry/wet mix. Loads dry; no amp or pedal model is implemented yet.",
-  "author": "Jon Brisbin",
+  "author": "MPC Guitar contributors",
   "url": "",
   "license": "MIT"
 }

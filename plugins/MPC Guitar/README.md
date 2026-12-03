@@ -1,6 +1,6 @@
 # MPC Guitar
 
-An insert effect plugin for Akai MPC standalone hardware, by Jon Brisbin.
+An open-source insert effect plugin for Akai MPC standalone hardware.
 The DSP is written in Rust, with a thin C++ shell retaining the official SDK's
 parameters, presets, plugin loading, and saved-state support.
 
@@ -13,18 +13,23 @@ amp, cabinet, modulation, or delay model is implemented yet.
 ## Controls and presets
 
 The MPC touchscreen has one **MAIN** page; Gain, Tone, and Mix form a single
-Q-Link row group.
+Q-Link row group. Its custom pedal skin uses an ivory background, burgundy
+accents, and three staggered rotary controls. Mix is a knob, not a fader.
 
 | Parameter | Range | Default | Purpose |
 | --- | --- | --- | --- |
 | Gain | −24 to +24 dB | 0 dB | Wet-path level; does not affect dry audio |
-| Tone | 100 to 20,000 Hz | 20,000 Hz | Wet-path low-pass cutoff, limited below Nyquist |
+| Tone | 0–100 | 100 | Wet-path low-pass cutoff; 0 = 100 Hz, 100 = 20 kHz, limited below Nyquist |
 | Mix | 0–100% | 0% | Dry/wet blend; 0% passes the input unchanged |
 
-Programs: **Clean** (dry), **Warm** (2,500 Hz, fully wet), and **Dark**
-(800 Hz, fully wet). All start at 0 dB gain. Positive Gain can clip on loud
-inputs; this starter has no output limiter. DSP is lightweight, but actual MPC
-CPU use and latency must be checked on hardware.
+Tone displays its logarithmic knob position multiplied by 100, rounded to the
+nearest integer. The midpoint (50) is about 1.41 kHz; only the display changes,
+not the internal 100–20,000 Hz range, DSP, automation mapping, or saved state.
+
+Programs: **Clean** (Tone 100, dry), **Warm** (Tone 61 / 2,500 Hz, fully wet),
+and **Dark** (Tone 39 / 800 Hz, fully wet). All start at 0 dB gain. Positive
+Gain can clip on loud inputs; this starter has no output limiter. DSP is
+lightweight, but actual MPC CPU use and latency must be checked on hardware.
 
 ## Build
 
@@ -44,7 +49,8 @@ the SDK fetches Zig on the first build. Use `python` if that is your Python
 command. Always use the
 project build script above so Rust is compiled and linked too. The root README
 documents the host simulator and `make build`, `make test`, and `make package`
-shortcuts. `make test` includes the Rust DSP tests. Only the Zig toolchain and
+shortcuts. `make test` includes the Rust DSP tests and native VST parameter
+display/preset/legacy-state regression check. Only the Zig toolchain and
 native/ARM32/ARM64/all targets are integrated; native macOS/Windows builds have
 not yet been verified.
 
@@ -52,12 +58,18 @@ not yet been verified.
 
 Requires **MPC OS 3.10.1+** with Preferences → Enhancements (Beta) →
 **Enable Enhancements** and **External Plugin Support** enabled. Copy the entire
-`Jon Brisbin - VST - MPC Guitar` folder into `VST2 Plugins` at the root of an MPC
+`MPC Guitar Project - VST - MPC Guitar` folder into `VST2 Plugins` at the root of an MPC
 drive, SD card, or USB drive, then select **External Plugins → MPC Guitar** in
 an insert slot. Save your work first: third-party plugins run in-process,
 can crash the MPC, and are not supported by inMusic. Test controls, presets,
 CPU, and project save/reload before relying on it. If updating the skin, restart
 the MPC; remove the plugin folder to uninstall.
+
+When updating from a build with a different manufacturer name, back up your
+MPC projects and remove the previous plugin folder from `VST2 Plugins` before
+installing this one, so two copies with the same UID are not scanned. The UID
+and parameters are unchanged, but existing projects may need the insert
+reselected if the host also matches manufacturer information.
 
 Also compatible with **MPC Sample Knob FX** (firmware **1.4.0+**): enable
 MIDI Config → Dev Enhancements (Beta) → Custom Plug-In Support, then install
@@ -71,9 +83,40 @@ and **Mix**; SHIFT knobs are unassigned. The Sample has no plugin edit screen.
 - `dsp/Cargo.toml` and `dsp/Cargo.lock` - dependency-free Rust static library.
 - `src/MPCGuitar.cpp` - thin SDK shell (parameters, presets, host callbacks).
 - `src/mpc_guitar_dsp.h` - C ABI functions and state layout shared with Rust.
-- `ui.json` - which parameters appear on the MPC screen, in which order.
-- `build/` - build output (the deployable `Jon Brisbin - VST - MPC Guitar` folder lives here).
+- `skins/TUI.json` - custom touchscreen layout, control bounds, and parameter bindings.
+- `skins/Q-Links.json` - hardware knob mapping; independent of touchscreen positions.
+- `skins/background.png` - 1280 × 628 faceplate image, without baked-in controls.
+- `skins/knob_uni.png` and `skins/knob_bi.png` - 127-frame rotary strips, 152 × 152 per frame.
+- `build/` - build output (the deployable `MPC Guitar Project - VST - MPC Guitar` folder lives here).
 - `dist/` - zips produced by `package.py`.
+
+### Editing the skin
+
+The SDK copies `skins/` verbatim into the package's `Plugin Skins/` folder;
+there is no generated `ui.json` layout. Edit the source files here, not their
+copies in `build/`. The faceplate artwork was generated with Amp Painter;
+the knob strips use the pinned SDK's MIT-licensed `make_ui_kit.py` renderer
+(`render_knob(152, 127, theme, bipolar)`, accent `ff801e35`, track `ffb7a58b`).
+
+In `TUI.json`, the MAIN tab's `componentsData` contains Gain, Tone, and Mix.
+Each has explicit `x y width height` bounds and maps `Data` to `Parameter 0`,
+`Parameter 1`, or `Parameter 2`. Move these bounds to reposition controls;
+move the corresponding unit caption too. Keep `qlinkBoundsData` enclosing
+all three controls evenly. Coordinates are relative to the 1280 × 628 tab,
+not the whole MPC screen. Knob film strips draw at native size, so changing
+their bounds alone does not resize the artwork.
+
+The `pedalBi` and `pedalUni` component definitions provide live names/values,
+focus feedback, vertical touch dragging, and double-tap / Enter editors.
+Keep their actions and handle remapping when changing their appearance.
+**Preserve key order and the two consecutive `version` keys in each
+KnobOverlay's data.** The firmware expects both; a normal JSON parse/write
+round-trip discards the first and can break overlay loading.
+
+Run `make package` after edits and restart the MPC after replacing the
+installed folder. Host tests and package validation do not render the MPC UI;
+check focus, dragging, double-tap / Enter editors, Q-Links, presets, and
+save/reload on the hardware before relying on a new skin.
 
 Keep UID `JGZ1`, parameter IDs, and parameter order stable after saving projects.
 Append new parameters and update the UI, presets, and Knob FX mappings together.
@@ -92,7 +135,6 @@ No Steinberg SDK or proprietary MPC firmware code is included.
 MIT License
 
 Copyright (c) 2026 inMusic Brands, Inc.
-Copyright (c) 2026 Jon Brisbin
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

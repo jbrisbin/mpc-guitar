@@ -18,6 +18,7 @@ native: setup
 
 test: native
 	cargo test --locked --manifest-path "$(PROJECT)/dsp/Cargo.toml" --target-dir "$(PROJECT)/build/rust"
+	$(PYTHON) tools/test_plugin.py "$(PROJECT)/build/native/mpc-guitar.$(NATIVE_EXT)"
 	$(SDK)/.sdk-tools/host_sim "$(PROJECT)/build/native/mpc-guitar.$(NATIVE_EXT)" test --seconds 3 --wav "$(PROJECT)/build/test.wav"
 
 validate: build
