@@ -5,9 +5,10 @@ Akai MPC standalone hardware. A thin C++ shell uses the official
 [inMusic MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk),
 not a desktop VST SDK or a firmware modification.
 
-The starting effect is deliberately small: stereo gain → low-pass tone control
-→ dry/wet mix. It loads dry (Mix = 0%), so the default sound is unchanged.
-There is no distortion, amp model, cabinet simulation, or pedal chain yet.
+The effect is a zero-latency impulse-response (cabinet) convolver: stereo
+input → convolution with the selected IR → gain → low-pass tone → dry/wet mix.
+IRs are WAV files in [`plugins/MPC Guitar/irs/`](plugins/MPC%20Guitar/irs/README.md),
+embedded into the plugin at build time. There is no distortion or amp model yet.
 
 ## Requirements
 
@@ -98,20 +99,29 @@ changing the SDK source. Supported targets are `all` (default), `native`,
 `arm32`, and `arm64`, using Zig; for example, `python3 tools/build.py --target
 native --debug` includes debug information in both languages. The optional SDK
 desktop-bundle, GCC, and Docker build modes are not integrated with Rust here.
-Linux native and both ARM builds are verified; macOS and Windows native builds
-still need validation on those platforms.
+Linux native, macOS (Apple Silicon) native, and both ARM builds are verified;
+Windows native builds still need validation. On macOS, zig's linker does not
+support symbol export lists, so the native test library also exports the Rust
+C ABI; this does not affect the MPC builds.
 
 ## Author your pedal
 
+- [`plugins/MPC Guitar/irs/`](plugins/MPC%20Guitar/irs/README.md): **drop IR
+  WAV files here**. `tools/build.py` validates and embeds them; each becomes a
+  choice on the **Cab** parameter after **Direct** (no IR).
 - [`plugins/MPC Guitar/dsp/src/lib.rs`](plugins/MPC%20Guitar/dsp/src/lib.rs):
-  **author the pedal sound here**. Rust handles gain, filtering, smoothing, and
-  mixing. Tests exercise the public C interface with known audio signals.
+  **the sound**. Rust does convolution, IR resampling/normalisation/partitioning,
+  gain, filtering, smoothing, and mixing. The convolver runs the first 128 IR
+  taps as a direct-form FIR and the rest as uniformly partitioned FFT
+  convolution, so it adds no latency; IR changes crossfade. Tests compare it
+  with direct convolution and exercise the public C interface.
 - [`plugins/MPC Guitar/src/MPCGuitar.cpp`](plugins/MPC%20Guitar/src/MPCGuitar.cpp):
-  the thin SDK shell: parameter declarations, presets, saved state, and host
-  callbacks. It passes planar audio buffers and parameter values to Rust.
+  the SDK shell and housekeeping: parameters, presets, saved state, host
+  callbacks, decoding embedded IRs, preparing them per sample rate, owning all
+  DSP memory, and passing the selected IR and planar buffers to Rust.
 - [`plugins/MPC Guitar/src/mpc_guitar_dsp.h`](plugins/MPC%20Guitar/src/mpc_guitar_dsp.h):
-  the C interface and fixed-size state layout shared with Rust's `#[repr(C)]`
-  state. Keep the layouts identical if adding DSP state fields.
+  the C interface. Rust's state is an opaque, fixed-size block; variable-size
+  buffers are sized by Rust and allocated by C++.
 - [`plugins/MPC Guitar/skins/TUI.json`](plugins/MPC%20Guitar/skins/TUI.json): the
   hand-written `MAIN` page with freely positioned Gain, Tone, and Mix knobs.
   `skins/background.png` is the faceplate artwork; `skins/Q-Links.json` preserves
@@ -125,23 +135,24 @@ still need validation on those platforms.
   C++ DSP examples for reference; the SDK's C++ helpers are not Rust libraries.
 
 Keep UID **`JGZ1`** identical in the manifest and C++. Once you start saving MPC
-projects, preserve the parameter IDs (`gain`, `tone`, `mix`) and their order;
+projects, preserve the parameter IDs (`gain`, `tone`, `mix`, `ir`) and their order;
 append new parameters rather than inserting or renaming them. Keep presets,
 UI controls, and knob mappings in sync. Parameter 0 must remain side-effect-free
-because the MPC nudges it during load.
+because the MPC nudges it during load. Cab is saved as an index, so add new IR
+files at the end of the file-name order.
 
 The Rust crate uses `no_std`, has no external crates or heap allocator, and
-uses the same C `expf`/`powf` math functions as the previous C++ implementation.
-The C++ shell owns fixed-size DSP state separately for every plugin instance.
+uses the C math library. The C++ shell owns all DSP memory for every plugin
+instance: the opaque Rust state, prepared IRs, and the convolution workspace.
 Raw audio pointers support the MPC's in-place buffers; do not turn aliased
 input/output buffers into simultaneous Rust slices or references.
 
 Never allocate memory, lock, log, access files, or panic in the audio callback.
-Future buffers must be prepared outside processing, not allocated per block.
+IRs are rebuilt in `prepare()` only when the sample rate changes.
 Handle the actual frame count and smooth audible parameter changes. Rust uses
 abort-on-panic (including an abort-only exception personality for precompiled
 core); bugs terminate the host rather than unwinding across the C boundary.
-Rust does not isolate the plugin from the MPC. The example supports stereo
+Rust does not isolate the plugin from the MPC. The plugin supports stereo
 in-place processing; Gain affects only the wet path, not the dry signal.
 
 ## Test on an MPC
@@ -154,8 +165,9 @@ in-place processing; Gain affects only the wet path, not the dry signal.
 3. On MPC OS **3.10.1+**, enable **Enable Enhancements** and
    **External Plugin Support** under Preferences → Enhancements (Beta).
 4. Add **MPC Guitar** from **External Plugins** to an insert slot. Start at a
-   low monitoring level; raise Mix to hear the example processing.
-5. Check all three controls and presets, save/reload a project, and watch CPU.
+   low monitoring level; it loads fully wet with the first IR.
+5. Check all controls (Cab is on Q-Link 16 / Program-mode Q-Link 4) and presets,
+   save/reload a project, and watch CPU with your longest IR.
    After replacing a build, remove and re-add the effect; restart if skins changed.
 
 For builds made before the manufacturer was renamed, back up your MPC projects
@@ -171,7 +183,7 @@ is performed by any of this project's Make targets.
 The effect also targets **MPC Sample Knob FX** on firmware **1.4.0+**: enable
 MIDI Config → Dev Enhancements (Beta) → Custom Plug-In Support, and copy the
 plugin folder to `VST2 Plugins` on its microSD card through SD Card Access mode.
-Knobs 1–3 map to Gain, Tone, Mix; SHIFT knobs are unassigned. See the SDK's
+Knobs 1–3 map to Gain, Tone, Mix; SHIFT + knob 1 selects Cab. See the SDK's
 [`docs/knob-fx.md`](vendor/mpc-plugin-builder-sdk/docs/knob-fx.md) for the full procedure.
 
 ## License

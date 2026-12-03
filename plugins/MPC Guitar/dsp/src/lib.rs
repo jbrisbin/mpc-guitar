@@ -1,16 +1,54 @@
-//! MPC Guitar audio processing: wet gain -> one-pole low-pass -> dry/wet mix.
-//! The SDK shell owns the state and buffers. Processing allocates nothing.
+//! MPC Guitar audio processing:
+//! impulse-response convolution -> wet gain -> one-pole low-pass -> dry/wet mix.
+//!
+//! The convolver is zero-latency and uniformly partitioned:
+//! * the first `PARTITION` taps of the IR run as a direct-form FIR every sample;
+//! * the rest of the IR runs as overlap-save FFT convolution, one partition of
+//!   input at a time, through a frequency-domain delay line (FDL). Because the
+//!   first FFT partition only contributes `PARTITION` samples later, the FFT's
+//!   block latency is hidden behind the direct-form head.
+//!
+//! Stereo is packed into one complex signal (left = real, right = imaginary).
+//! The IR is real, so a single complex convolution yields both channels.
+//!
+//! Memory: the C++ shell owns everything. This crate is `no_std`, links no
+//! allocator, and sizes the buffers it needs (`mpc_guitar_ir_floats`,
+//! `mpc_guitar_dsp_workspace_floats`) so the shell can allocate them outside
+//! the audio thread. Processing allocates nothing.
 #![no_std]
 
 #[cfg(test)]
 extern crate std;
 
-// Use the same C math library as the original C++ DSP. No Rust dependencies,
-// allocator, or std runtime are linked into the plugin.
+mod fft;
+
+use core::mem::{align_of, size_of};
+
+use fft::{Complex, FFT_SIZE, Fft};
+
+/// Direct-form head length and FFT partition length, in samples.
+/// 128 balances the per-sample FIR head against FFT work for cabinet IRs of a
+/// few thousand to ~20k samples.
+pub const PARTITION: usize = 128;
+
+/// Crossfade length when the selected IR changes (4 partitions, ~12 ms).
+const FADE_SAMPLES: u32 = 4 * PARTITION as u32;
+
+/// Opaque storage reserved by the C++ shell. Keep equal to
+/// MPC_GUITAR_DSP_STATE_BYTES in src/mpc_guitar_dsp.h.
+const STATE_BYTES: usize = 16384;
+const _: () = assert!(size_of::<MpcGuitarDsp>() <= STATE_BYTES);
+const _: () = assert!(align_of::<MpcGuitarDsp>() <= 16);
+
+// Use the C math library. No Rust dependencies, allocator, or std runtime are
+// linked into the plugin.
 #[cfg_attr(unix, link(name = "m"))]
 unsafe extern "C" {
     fn expf(value: f32) -> f32;
     fn powf(base: f32, exponent: f32) -> f32;
+    pub(crate) fn sin(value: f64) -> f64;
+    pub(crate) fn cos(value: f64) -> f64;
+    fn sqrt(value: f64) -> f64;
     #[cfg(not(test))]
     fn abort() -> !;
 }
@@ -32,49 +70,453 @@ pub extern "C" fn rust_eh_personality() -> ! {
     unsafe { abort() }
 }
 
-/// C-compatible storage; keep the layout identical to src/mpc_guitar_dsp.h.
-/// Only Rust interprets the contents; C++ supplies one instance per plugin.
+/// A prepared impulse response, filled in by `mpc_guitar_ir_prepare`.
+/// `data` points into storage owned by the C++ shell:
+/// `PARTITION` time-reversed head taps, then `partitions` FFT spectra of
+/// `FFT_SIZE` interleaved complex values each.
+#[derive(Clone, Copy)]
+#[repr(C)]
+pub struct MpcGuitarIr {
+    data: *const f32,
+    partitions: i32,
+}
+
+impl MpcGuitarIr {
+    const NONE: Self = Self {
+        data: core::ptr::null(),
+        partitions: 0,
+    };
+
+    fn head(&self) -> &[f32; PARTITION] {
+        unsafe { &*(self.data as *const [f32; PARTITION]) }
+    }
+
+    fn spectrum(&self, partition: usize) -> &[Complex; FFT_SIZE] {
+        unsafe {
+            &*(self.data.add(PARTITION + partition * 2 * FFT_SIZE) as *const [Complex; FFT_SIZE])
+        }
+    }
+}
+
+/// The identity IR, used when the shell passes no IR ("Direct").
+static DIRAC_HEAD: [f32; PARTITION] = {
+    let mut taps = [0.0; PARTITION];
+    taps[PARTITION - 1] = 1.0; // head taps are stored time-reversed
+    taps
+};
+
+fn dirac() -> MpcGuitarIr {
+    MpcGuitarIr {
+        data: DIRAC_HEAD.as_ptr(),
+        partitions: 0,
+    }
+}
+
+/// Number of FFT partitions needed after the direct-form head.
+fn tail_partitions(frames: i32) -> usize {
+    (frames.max(0) as usize)
+        .saturating_sub(PARTITION)
+        .div_ceil(PARTITION)
+}
+
+/// DSP state. The C++ shell reserves `STATE_BYTES` of aligned storage for it
+/// and never looks inside; only Rust interprets the layout.
 #[repr(C)]
 pub struct MpcGuitarDsp {
     sample_rate: f32,
     filters: [f32; 2],
     gain: f32,
     mix: f32,
+
+    /// Sample index within the current partition; also the history write index.
+    position: usize,
+    /// Crossfade samples remaining (from `previous` to `current`).
+    fade: u32,
+    current: MpcGuitarIr,
+    previous: MpcGuitarIr,
+
+    /// Frequency-domain delay line of input spectra (shell-owned workspace).
+    fdl: *mut [Complex; FFT_SIZE],
+    fdl_slots: usize,
+    fdl_head: usize,
+
+    /// Per-channel input history, written twice so the last `PARTITION`
+    /// samples are always contiguous for the direct-form head.
+    history: [[f32; 2 * PARTITION]; 2],
+    /// Current and previous input partitions (stereo packed as complex).
+    block: [Complex; PARTITION],
+    previous_block: [Complex; PARTITION],
+    /// FFT-tail output for the partition being played, for each IR.
+    tail: [Complex; PARTITION],
+    previous_tail: [Complex; PARTITION],
+    scratch: [Complex; FFT_SIZE],
+    fft: Fft,
+}
+
+impl MpcGuitarDsp {
+    fn clear_audio(&mut self) {
+        self.filters = [0.0; 2];
+        self.position = 0;
+        self.fade = 0;
+        self.current = MpcGuitarIr::NONE;
+        self.previous = MpcGuitarIr::NONE;
+        self.fdl_head = 0;
+        self.history = [[0.0; 2 * PARTITION]; 2];
+        self.block = [Complex::ZERO; PARTITION];
+        self.previous_block = [Complex::ZERO; PARTITION];
+        self.tail = [Complex::ZERO; PARTITION];
+        self.previous_tail = [Complex::ZERO; PARTITION];
+        if self.fdl_slots > 0 {
+            unsafe { core::ptr::write_bytes(self.fdl, 0, self.fdl_slots) };
+        }
+    }
+
+    /// Convolve one stereo sample with `requested`. IR changes are latched on
+    /// partition boundaries and crossfaded; the shared FDL means the new IR's
+    /// output is exact from the moment it is latched.
+    #[inline]
+    fn convolve(&mut self, input: [f32; 2], requested: &MpcGuitarIr) -> [f32; 2] {
+        if self.current.data.is_null() {
+            // First sample after prepare/reset: no history, nothing to fade.
+            self.current = *requested;
+        }
+        let p = self.position;
+        for (channel, &x) in input.iter().enumerate() {
+            self.history[channel][p] = x;
+            self.history[channel][p + PARTITION] = x;
+        }
+
+        let mut wet = head(&self.history, p, self.current.head());
+        wet[0] += self.tail[p].re;
+        wet[1] += self.tail[p].im;
+        if self.fade > 0 {
+            let mut old = head(&self.history, p, self.previous.head());
+            old[0] += self.previous_tail[p].re;
+            old[1] += self.previous_tail[p].im;
+            let amount = 1.0 - self.fade as f32 / FADE_SAMPLES as f32;
+            for channel in 0..2 {
+                wet[channel] = old[channel] + (wet[channel] - old[channel]) * amount;
+            }
+            self.fade -= 1;
+        }
+
+        self.block[p] = Complex::new(input[0], input[1]);
+        self.position += 1;
+        if self.position == PARTITION {
+            self.position = 0;
+            self.partition_boundary(requested);
+        }
+        wet
+    }
+
+    /// A full partition of input is available: transform it, push it into the
+    /// FDL, and compute the FFT tail for the next partition.
+    fn partition_boundary(&mut self, requested: &MpcGuitarIr) {
+        // Overlap-save input: previous partition followed by the new one.
+        self.scratch[..PARTITION].copy_from_slice(&self.previous_block);
+        self.scratch[PARTITION..].copy_from_slice(&self.block);
+        self.previous_block = self.block;
+        self.fft.forward(&mut self.scratch);
+        if self.fdl_slots > 0 {
+            self.fdl_head = (self.fdl_head + 1) % self.fdl_slots;
+            unsafe { *self.fdl.add(self.fdl_head) = self.scratch };
+        }
+
+        if self.fade == 0 && requested.data != self.current.data {
+            self.previous = self.current;
+            self.current = *requested;
+            self.fade = FADE_SAMPLES;
+        }
+        let current = self.current;
+        self.compute_tail(&current, false);
+        if self.fade > 0 {
+            let previous = self.previous;
+            self.compute_tail(&previous, true);
+        }
+    }
+
+    fn compute_tail(&mut self, ir: &MpcGuitarIr, into_previous: bool) {
+        let acc = &mut self.scratch;
+        *acc = [Complex::ZERO; FFT_SIZE];
+        let partitions = (ir.partitions.max(0) as usize).min(self.fdl_slots);
+        for q in 0..partitions {
+            // Tail partition q (IR samples (q+1)*P ..) meets the input
+            // spectrum from q partitions ago.
+            let slot = (self.fdl_head + self.fdl_slots - q) % self.fdl_slots;
+            let input = unsafe { &*self.fdl.add(slot) };
+            let h = ir.spectrum(q);
+            for ((a, x), h) in acc.iter_mut().zip(input.iter()).zip(h.iter()) {
+                *a += *x * *h;
+            }
+        }
+        let out = if into_previous {
+            &mut self.previous_tail
+        } else {
+            &mut self.tail
+        };
+        if partitions == 0 {
+            *out = [Complex::ZERO; PARTITION];
+            return;
+        }
+        self.fft.inverse_unscaled(acc);
+        // The 1/N scale is folded into the IR spectra.
+        out.copy_from_slice(&acc[PARTITION..]);
+    }
+}
+
+/// Direct-form FIR over the last `PARTITION` samples of both channels.
+#[inline(always)]
+fn head(history: &[[f32; 2 * PARTITION]; 2], p: usize, taps: &[f32; PARTITION]) -> [f32; 2] {
+    let mut out = [0.0; 2];
+    for (channel, value) in out.iter_mut().enumerate() {
+        let window = &history[channel][p + 1..p + 1 + PARTITION];
+        // Independent accumulators let the compiler vectorise the sum.
+        let mut acc = [0.0f32; 4];
+        for (w, t) in window
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(taps.as_chunks::<4>().0)
+        {
+            for i in 0..4 {
+                acc[i] += w[i] * t[i];
+            }
+        }
+        *value = (acc[0] + acc[1]) + (acc[2] + acc[3]);
+    }
+    out
+}
+
+/// True for a usable sample rate (positive; false for NaN).
+fn is_rate(rate: f32) -> bool {
+    rate > 0.0
 }
 
 fn db_to_gain(db: f32) -> f32 {
     unsafe { powf(10.0, db / 20.0) }
 }
 
-/// Set the sample rate and clear audio history before playback starts.
+// ---------------------------------------------------------------------------
+// Sizing (callable any time)
+// ---------------------------------------------------------------------------
+
+/// Bytes Rust needs for `MpcGuitarDsp`; the shell checks this fits its storage.
+#[unsafe(no_mangle)]
+pub extern "C" fn mpc_guitar_dsp_state_bytes() -> i32 {
+    size_of::<MpcGuitarDsp>() as i32
+}
+
+/// Floats of workspace (the FDL) needed to convolve IRs up to `max_ir_frames`.
+#[unsafe(no_mangle)]
+pub extern "C" fn mpc_guitar_dsp_workspace_floats(max_ir_frames: i32) -> i32 {
+    (tail_partitions(max_ir_frames) * FFT_SIZE * 2) as i32
+}
+
+/// Floats of storage needed for one prepared IR of `frames` samples.
+#[unsafe(no_mangle)]
+pub extern "C" fn mpc_guitar_ir_floats(frames: i32) -> i32 {
+    (PARTITION + tail_partitions(frames) * FFT_SIZE * 2) as i32
+}
+
+/// Length of an IR of `frames` samples after resampling between rates.
+#[unsafe(no_mangle)]
+pub extern "C" fn mpc_guitar_ir_resampled_frames(frames: i32, src_rate: f32, dst_rate: f32) -> i32 {
+    if frames <= 0 || !is_rate(src_rate) || !is_rate(dst_rate) {
+        return 0;
+    }
+    if src_rate == dst_rate {
+        return frames;
+    }
+    let exact = frames as f64 * dst_rate as f64 / src_rate as f64;
+    let whole = exact as i64;
+    (if (whole as f64) < exact {
+        whole + 1
+    } else {
+        whole
+    })
+    .max(1) as i32
+}
+
+// ---------------------------------------------------------------------------
+// IR preparation (NOT real-time: call from the constructor or prepare)
+// ---------------------------------------------------------------------------
+
+/// Resample an IR with a Blackman-windowed sinc (band-limited when
+/// downsampling). Output overall level is irrelevant: `mpc_guitar_ir_prepare`
+/// normalises energy afterwards.
 ///
 /// # Safety
-/// `state` must point to exclusively owned, aligned, writable state storage.
-/// `sample_rate` must be a valid positive host audio sample rate.
+/// `src` must be readable for `src_frames` samples and `dst` writable for
+/// `dst_frames` samples; they must not overlap. Not real-time safe.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn mpc_guitar_ir_resample(
+    src: *const f32,
+    src_frames: i32,
+    src_rate: f32,
+    dst: *mut f32,
+    dst_frames: i32,
+    dst_rate: f32,
+) {
+    if dst_frames <= 0 || dst.is_null() {
+        return;
+    }
+    let dst = unsafe { core::slice::from_raw_parts_mut(dst, dst_frames as usize) };
+    if src.is_null() || src_frames <= 0 || !is_rate(src_rate) || !is_rate(dst_rate) {
+        dst.fill(0.0);
+        return;
+    }
+    let src = unsafe { core::slice::from_raw_parts(src, src_frames as usize) };
+    if src_rate == dst_rate {
+        for (i, out) in dst.iter_mut().enumerate() {
+            *out = src.get(i).copied().unwrap_or(0.0);
+        }
+        return;
+    }
+
+    const ZERO_CROSSINGS: f64 = 16.0;
+    let ratio = src_rate as f64 / dst_rate as f64; // source samples per output sample
+    let cutoff = if ratio > 1.0 { 1.0 / ratio } else { 1.0 }; // relative to source Nyquist
+    let half_width = ZERO_CROSSINGS / cutoff;
+    let pi = core::f64::consts::PI;
+    let last = src.len() as i64 - 1;
+    for (n, out) in dst.iter_mut().enumerate() {
+        let centre = n as f64 * ratio;
+        let first = ((centre - half_width) as i64).max(0);
+        let end = ((centre + half_width) as i64 + 1).min(last);
+        let mut acc = 0.0f64;
+        let mut k = first;
+        while k <= end {
+            let d = centre - k as f64;
+            if d.abs() < half_width {
+                let x = pi * cutoff * d;
+                let sinc = if x.abs() < 1e-9 {
+                    1.0
+                } else {
+                    (unsafe { sin(x) }) / x
+                };
+                let t = d / half_width; // -1..1
+                let window =
+                    0.42 + 0.5 * unsafe { cos(pi * t) } + 0.08 * unsafe { cos(2.0 * pi * t) };
+                acc += src[k as usize] as f64 * cutoff * sinc * window;
+            }
+            k += 1;
+        }
+        *out = acc as f32;
+    }
+}
+
+/// Normalise an IR to unit energy, split it into the direct-form head and FFT
+/// partitions, and write it to `storage` (see `MpcGuitarIr`). Returns 1 on
+/// success, 0 if `storage_floats` is smaller than `mpc_guitar_ir_floats`.
+///
+/// # Safety
+/// `out` must be writable; `storage` writable for `storage_floats` floats and
+/// kept alive (unmoved) while the IR is in use; `samples` readable for
+/// `frames` samples. Not real-time safe.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn mpc_guitar_ir_prepare(
+    out: *mut MpcGuitarIr,
+    storage: *mut f32,
+    storage_floats: i32,
+    samples: *const f32,
+    frames: i32,
+) -> i32 {
+    let frames = if samples.is_null() { 0 } else { frames.max(0) };
+    let needed = mpc_guitar_ir_floats(frames);
+    if out.is_null() || storage.is_null() || storage_floats < needed {
+        return 0;
+    }
+    let storage = unsafe { core::slice::from_raw_parts_mut(storage, needed as usize) };
+    let samples = if frames > 0 {
+        unsafe { core::slice::from_raw_parts(samples, frames as usize) }
+    } else {
+        &[]
+    };
+
+    let energy: f64 = samples.iter().map(|&s| s as f64 * s as f64).sum();
+    let scale = if energy > 1e-30 {
+        1.0 / unsafe { sqrt(energy) }
+    } else {
+        1.0
+    };
+    let tap = |i: usize| samples.get(i).map_or(0.0, |&s| (s as f64 * scale) as f32);
+
+    let (head, spectra) = storage.split_at_mut(PARTITION);
+    for (i, h) in head.iter_mut().enumerate() {
+        *h = tap(PARTITION - 1 - i);
+    }
+
+    let fft = Fft::new();
+    let mut buffer = [Complex::ZERO; FFT_SIZE];
+    let inverse_scale = 1.0 / FFT_SIZE as f32;
+    for (p, spectrum) in spectra
+        .as_chunks_mut::<{ 2 * FFT_SIZE }>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
+        let start = PARTITION * (p + 1);
+        for (k, b) in buffer.iter_mut().enumerate() {
+            *b = if k < PARTITION {
+                Complex::new(tap(start + k) * inverse_scale, 0.0)
+            } else {
+                Complex::ZERO
+            };
+        }
+        fft.forward(&mut buffer);
+        for (k, b) in buffer.iter().enumerate() {
+            spectrum[2 * k] = b.re;
+            spectrum[2 * k + 1] = b.im;
+        }
+    }
+
+    unsafe {
+        out.write(MpcGuitarIr {
+            data: storage.as_ptr(),
+            partitions: tail_partitions(frames) as i32,
+        });
+    }
+    1
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle and audio
+// ---------------------------------------------------------------------------
+
+/// Initialise all state and bind the FDL workspace before playback starts.
+///
+/// # Safety
+/// `state` must point to exclusively owned, 16-byte aligned, writable storage
+/// of at least `mpc_guitar_dsp_state_bytes()` bytes. `workspace` must be null
+/// or writable for `workspace_floats` floats and stay alive until the next
+/// prepare. `sample_rate` must be a valid positive host audio sample rate.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mpc_guitar_dsp_prepare(
     state: *mut MpcGuitarDsp,
     sample_rate: f32,
+    workspace: *mut f32,
+    workspace_floats: i32,
     gain_db: f32,
     mix_percent: f32,
 ) {
-    // Write the whole value before creating a reference: the shell's storage
-    // does not need to have been initialized by Rust yet.
-    unsafe {
-        state.write(MpcGuitarDsp {
-            sample_rate,
-            filters: [0.0; 2],
-            gain: db_to_gain(gain_db),
-            mix: mix_percent * 0.01,
-        });
+    // All-zero bytes are a valid state (null pointers, zero numbers), so
+    // zero first, then initialise in place: the shell's storage does not need
+    // to have been initialised by Rust yet.
+    unsafe { state.write_bytes(0, 1) };
+    let state = unsafe { &mut *state };
+    state.sample_rate = sample_rate;
+    state.fft.init();
+    if !workspace.is_null() && workspace_floats > 0 {
+        state.fdl = workspace as *mut [Complex; FFT_SIZE];
+        state.fdl_slots = workspace_floats as usize / (2 * FFT_SIZE);
     }
+    unsafe { mpc_guitar_dsp_reset(state, gain_db, mix_percent) };
 }
 
-/// Clear filter history and snap smoothers to the current parameter values.
+/// Clear all audio history and snap smoothers to the current parameter values.
 ///
 /// # Safety
-/// `state` must be exclusively owned, initialized storage. Zero-initialized
-/// shell storage is valid here, but prepare must run before audio processing.
+/// `state` must have been prepared and be exclusively owned.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mpc_guitar_dsp_reset(
     state: *mut MpcGuitarDsp,
@@ -82,16 +524,19 @@ pub unsafe extern "C" fn mpc_guitar_dsp_reset(
     mix_percent: f32,
 ) {
     let state = unsafe { &mut *state };
-    state.filters = [0.0; 2];
+    state.clear_audio();
     state.gain = db_to_gain(gain_db);
     state.mix = mix_percent * 0.01;
 }
 
 /// Process planar audio, including input/output buffers that alias in place.
 /// Missing input channels are silence. At most two output channels are used.
+/// `ir` selects the impulse response (null = "Direct", no convolution).
 ///
 /// # Safety
-/// `state` must be exclusively owned, initialized state, separate from buffers.
+/// `state` must be exclusively owned, prepared state, separate from buffers.
+/// `ir` must be null or point to an IR from `mpc_guitar_ir_prepare` whose
+/// storage is alive and whose length fits the workspace given to prepare.
 /// `outputs` must contain `min(num_outputs, 2)` valid writable channel pointers
 /// with `frames` samples each. Inputs may be null; otherwise the pointer array
 /// must contain `num_inputs` entries, each null or readable for `frames` samples.
@@ -102,6 +547,7 @@ pub unsafe extern "C" fn mpc_guitar_dsp_reset(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mpc_guitar_dsp_process(
     state: *mut MpcGuitarDsp,
+    ir: *const MpcGuitarIr,
     inputs: *const *const f32,
     outputs: *const *mut f32,
     num_inputs: i32,
@@ -112,11 +558,15 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     mix_percent: f32,
 ) {
     let state = unsafe { &mut *state };
+    let requested = if ir.is_null() {
+        dirac()
+    } else {
+        unsafe { *ir }
+    };
     let channels = num_outputs.clamp(0, 2) as usize;
     let target_gain = db_to_gain(gain_db);
     let target_mix = mix_percent * 0.01;
-    // Match the original clamp without f32::clamp's panic path. Host sample
-    // rates are valid, but this also keeps unwinding code out of the DSP.
+    // Avoid f32::clamp's panic path; keeps unwinding code out of the DSP.
     let upper = 0.45 * state.sample_rate;
     let cutoff = if tone_hz < 10.0 {
         10.0
@@ -128,25 +578,34 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     let coefficient =
         1.0 - unsafe { expf(-2.0 * core::f32::consts::PI * cutoff / state.sample_rate) };
 
-    for frame in 0..frames as usize {
+    let mut input_channels = [core::ptr::null::<f32>(); 2];
+    if !inputs.is_null() {
+        for (channel, input) in input_channels.iter_mut().enumerate() {
+            if channel < num_inputs.max(0) as usize {
+                *input = unsafe { *inputs.add(channel) };
+            }
+        }
+    }
+
+    for frame in 0..frames.max(0) as usize {
         state.gain += 0.002 * (target_gain - state.gain);
         state.mix += 0.002 * (target_mix - state.mix);
-        for channel in 0..channels {
-            let input = if !inputs.is_null() && channel < num_inputs as usize {
-                unsafe { *inputs.add(channel) }
-            } else {
-                core::ptr::null()
-            };
-            let dry = if input.is_null() {
-                0.0
-            } else {
-                unsafe { *input.add(frame) }
-            };
 
-            // Author the pedal's per-sample wet signal chain here.
-            let wet = dry * state.gain;
+        // Read every input of this frame before writing any output (in place).
+        let mut dry = [0.0f32; 2];
+        for (channel, value) in dry.iter_mut().enumerate() {
+            let input = input_channels[channel];
+            if !input.is_null() {
+                *value = unsafe { *input.add(frame) };
+            }
+        }
+
+        let convolved = state.convolve(dry, &requested);
+        for channel in 0..channels {
+            let wet = convolved[channel] * state.gain;
             state.filters[channel] += coefficient * (wet - state.filters[channel]);
             let wet = state.filters[channel];
+            let dry = dry[channel];
             unsafe {
                 *(*outputs.add(channel)).add(frame) = dry + (wet - dry) * state.mix;
             }
@@ -157,13 +616,311 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core::mem::MaybeUninit;
+    use std::boxed::Box;
+    use std::vec;
+    use std::vec::Vec;
 
-    fn prepared(sr: f32, gain: f32, mix: f32) -> MpcGuitarDsp {
-        let mut state = MaybeUninit::uninit();
-        unsafe {
-            mpc_guitar_dsp_prepare(state.as_mut_ptr(), sr, gain, mix);
-            state.assume_init()
+    /// A prepared state plus the buffers the C++ shell would own.
+    struct Harness {
+        state: Box<MpcGuitarDsp>,
+        _workspace: Vec<f32>,
+        storage: Vec<Vec<f32>>,
+        irs: Vec<MpcGuitarIr>,
+    }
+
+    impl Harness {
+        fn new(sr: f32, gain: f32, mix: f32, irs: &[Vec<f32>]) -> Self {
+            let max = irs.iter().map(|ir| ir.len() as i32).max().unwrap_or(0);
+            let mut workspace = vec![1.0f32; mpc_guitar_dsp_workspace_floats(max) as usize];
+            let mut state: Box<core::mem::MaybeUninit<MpcGuitarDsp>> = Box::new_uninit();
+            unsafe {
+                mpc_guitar_dsp_prepare(
+                    state.as_mut_ptr(),
+                    sr,
+                    workspace.as_mut_ptr(),
+                    workspace.len() as i32,
+                    gain,
+                    mix,
+                );
+            }
+            let mut storage = Vec::new();
+            let mut prepared = Vec::new();
+            for ir in irs {
+                let mut buffer = vec![f32::NAN; mpc_guitar_ir_floats(ir.len() as i32) as usize];
+                let mut desc = MpcGuitarIr::NONE;
+                let ok = unsafe {
+                    mpc_guitar_ir_prepare(
+                        &mut desc,
+                        buffer.as_mut_ptr(),
+                        buffer.len() as i32,
+                        ir.as_ptr(),
+                        ir.len() as i32,
+                    )
+                };
+                assert_eq!(ok, 1);
+                storage.push(buffer);
+                prepared.push(desc);
+            }
+            Self {
+                state: unsafe { state.assume_init() },
+                _workspace: workspace,
+                storage,
+                irs: prepared,
+            }
+        }
+
+        fn ir(&self, index: Option<usize>) -> *const MpcGuitarIr {
+            index.map_or(core::ptr::null(), |i| &self.irs[i] as *const _)
+        }
+
+        /// In-place stereo processing in host blocks of the given sizes.
+        fn process(
+            &mut self,
+            ir: Option<usize>,
+            left: &mut [f32],
+            right: &mut [f32],
+            blocks: &[usize],
+            params: (f32, f32, f32),
+        ) {
+            assert_eq!(self.storage.len(), self.irs.len());
+            let ir = self.ir(ir);
+            let mut start = 0;
+            let mut b = 0;
+            while start < left.len() {
+                let n = blocks[b % blocks.len()].min(left.len() - start);
+                let l = left[start..].as_mut_ptr();
+                let r = right[start..].as_mut_ptr();
+                let inputs = [l as *const f32, r as *const f32];
+                let outputs = [l, r];
+                unsafe {
+                    mpc_guitar_dsp_process(
+                        &mut *self.state,
+                        ir,
+                        inputs.as_ptr(),
+                        outputs.as_ptr(),
+                        2,
+                        2,
+                        n as i32,
+                        params.0,
+                        params.1,
+                        params.2,
+                    );
+                }
+                start += n;
+                b += 1;
+            }
+        }
+    }
+
+    struct Lcg(u64);
+    impl Lcg {
+        fn next(&mut self) -> f32 {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((self.0 >> 40) as f32 / (1u64 << 24) as f32) * 2.0 - 1.0
+        }
+        fn signal(&mut self, n: usize) -> Vec<f32> {
+            (0..n).map(|_| self.next()).collect()
+        }
+    }
+
+    fn normalised(ir: &[f32]) -> Vec<f64> {
+        let energy: f64 = ir.iter().map(|&s| s as f64 * s as f64).sum();
+        ir.iter().map(|&s| s as f64 / energy.sqrt()).collect()
+    }
+
+    fn direct_convolution(x: &[f32], h: &[f64]) -> Vec<f64> {
+        (0..x.len())
+            .map(|n| {
+                (0..h.len().min(n + 1))
+                    .map(|k| h[k] * x[n - k] as f64)
+                    .sum()
+            })
+            .collect()
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn fft_matches_naive_dft_and_round_trips() {
+        let fft = Fft::new();
+        let mut rng = Lcg(7);
+        let input: Vec<Complex> = (0..FFT_SIZE)
+            .map(|_| Complex::new(rng.next(), rng.next()))
+            .collect();
+        let mut buf = [Complex::ZERO; FFT_SIZE];
+        buf.copy_from_slice(&input);
+        fft.forward(&mut buf);
+        for k in 0..FFT_SIZE {
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for (n, x) in input.iter().enumerate() {
+                let a = -2.0 * std::f64::consts::PI * (k * n) as f64 / FFT_SIZE as f64;
+                re += x.re as f64 * a.cos() - x.im as f64 * a.sin();
+                im += x.re as f64 * a.sin() + x.im as f64 * a.cos();
+            }
+            assert!(
+                (buf[k].re as f64 - re).abs() < 1e-3 && (buf[k].im as f64 - im).abs() < 1e-3,
+                "bin {k}"
+            );
+        }
+        fft.inverse_unscaled(&mut buf);
+        for (out, x) in buf.iter().zip(&input) {
+            assert!((out.re / FFT_SIZE as f32 - x.re).abs() < 1e-5);
+            assert!((out.im / FFT_SIZE as f32 - x.im).abs() < 1e-5);
+        }
+    }
+
+    /// The core convolver equals direct-form convolution with the
+    /// energy-normalised IR, for IR lengths around every partition edge.
+    #[test]
+    fn convolution_matches_direct_form_with_zero_latency() {
+        let mut rng = Lcg(42);
+        for length in [1, 5, 127, 128, 129, 255, 256, 257, 1000, 3001] {
+            let ir = rng.signal(length);
+            let mut h = Harness::new(48000.0, 0.0, 100.0, core::slice::from_ref(&ir));
+            let left = rng.signal(2000);
+            let right = rng.signal(2000);
+            let expected_l = direct_convolution(&left, &normalised(&ir));
+            let expected_r = direct_convolution(&right, &normalised(&ir));
+            let requested = h.irs[0];
+            for n in 0..left.len() {
+                let out = h.state.convolve([left[n], right[n]], &requested);
+                assert!(
+                    (out[0] as f64 - expected_l[n]).abs() < 1e-4,
+                    "len {length} left n {n}"
+                );
+                assert!(
+                    (out[1] as f64 - expected_r[n]).abs() < 1e-4,
+                    "len {length} right n {n}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn process_is_independent_of_host_block_size() {
+        let mut rng = Lcg(3);
+        let ir = rng.signal(700);
+        let left = rng.signal(3000);
+        let right = rng.signal(3000);
+        let mut reference: Option<(Vec<f32>, Vec<f32>)> = None;
+        for blocks in [&[512][..], &[1], &[7, 127, 32], &[128]] {
+            let mut h = Harness::new(44100.0, 3.0, 60.0, core::slice::from_ref(&ir));
+            let (mut l, mut r) = (left.clone(), right.clone());
+            h.process(Some(0), &mut l, &mut r, blocks, (3.0, 5000.0, 60.0));
+            assert!(l.iter().chain(&r).all(|v| v.is_finite()));
+            match &reference {
+                None => reference = Some((l, r)),
+                Some((rl, rr)) => {
+                    assert_eq!(&l, rl);
+                    assert_eq!(&r, rr);
+                }
+            }
+        }
+    }
+
+    /// After a switch and its crossfade the output is exactly the new IR's
+    /// convolution of the whole input history; during the fade it stays
+    /// between the two.
+    #[test]
+    fn switching_ir_crossfades_then_matches_new_ir_exactly() {
+        let mut rng = Lcg(11);
+        let a = rng.signal(400);
+        let b = rng.signal(1500);
+        let mut h = Harness::new(48000.0, 0.0, 100.0, &[a.clone(), b.clone()]);
+        let x = rng.signal(4000);
+        let ya = direct_convolution(&x, &normalised(&a));
+        let yb = direct_convolution(&x, &normalised(&b));
+        let (ia, ib) = (h.irs[0], h.irs[1]);
+        let switch_at: usize = 1000; // mid-partition; latches at 1024
+        let latch = switch_at.next_multiple_of(PARTITION);
+        for n in 0..x.len() {
+            let requested = if n < switch_at { &ia } else { &ib };
+            let out = h.state.convolve([x[n], 0.0], requested)[0] as f64;
+            if n < latch {
+                assert!((out - ya[n]).abs() < 1e-4, "n {n}");
+            } else if n >= latch + FADE_SAMPLES as usize {
+                assert!((out - yb[n]).abs() < 1e-4, "n {n}");
+            } else {
+                let (lo, hi) = (ya[n].min(yb[n]) - 1e-4, ya[n].max(yb[n]) + 1e-4);
+                assert!(out >= lo && out <= hi, "n {n} during fade");
+            }
+        }
+    }
+
+    #[test]
+    fn prepared_ir_is_energy_normalised_and_direct_is_identity() {
+        let ir = vec![0.0, 2.0, 0.0, -2.0];
+        let mut h = Harness::new(48000.0, 0.0, 100.0, &[ir]);
+        let head = h.irs[0].head();
+        let s = 1.0 / 8.0f32.sqrt();
+        assert!((head[PARTITION - 2] - 2.0 * s).abs() < 1e-7);
+        assert!((head[PARTITION - 4] + 2.0 * s).abs() < 1e-7);
+        assert_eq!(h.irs[0].partitions, 0);
+        let direct = dirac();
+        for n in 0..300 {
+            let x = [n as f32 * 0.001, -(n as f32) * 0.002];
+            assert_eq!(h.state.convolve(x, &direct), x);
+        }
+        // Too-small storage is refused.
+        let mut desc = MpcGuitarIr::NONE;
+        let mut tiny = [0.0f32; 4];
+        let samples = [1.0f32; 300];
+        assert_eq!(
+            unsafe {
+                mpc_guitar_ir_prepare(&mut desc, tiny.as_mut_ptr(), 4, samples.as_ptr(), 300)
+            },
+            0
+        );
+    }
+
+    #[test]
+    fn resampling_preserves_waveform_shape_and_length() {
+        assert_eq!(
+            mpc_guitar_ir_resampled_frames(48000, 48000.0, 44100.0),
+            44100
+        );
+        assert_eq!(mpc_guitar_ir_resampled_frames(1000, 44100.0, 48000.0), 1089);
+        assert_eq!(mpc_guitar_ir_resampled_frames(1000, 48000.0, 48000.0), 1000);
+        for (src_rate, dst_rate) in [
+            (48000.0f32, 44100.0f32),
+            (44100.0, 96000.0),
+            (96000.0, 44100.0),
+        ] {
+            // A 1 kHz sine, well inside both bands, keeps its shape at the new rate.
+            let src: Vec<f32> = (0..4000)
+                .map(|n| {
+                    (2.0 * std::f64::consts::PI * 1000.0 * n as f64 / src_rate as f64).sin() as f32
+                })
+                .collect();
+            let frames = mpc_guitar_ir_resampled_frames(src.len() as i32, src_rate, dst_rate);
+            let mut dst = vec![0.0f32; frames as usize];
+            unsafe {
+                mpc_guitar_ir_resample(
+                    src.as_ptr(),
+                    src.len() as i32,
+                    src_rate,
+                    dst.as_mut_ptr(),
+                    frames,
+                    dst_rate,
+                );
+            }
+            // Skip the filter's edge regions.
+            let margin = 200;
+            for (n, &y) in dst
+                .iter()
+                .enumerate()
+                .take(frames as usize - margin)
+                .skip(margin)
+            {
+                let expected =
+                    (2.0 * std::f64::consts::PI * 1000.0 * n as f64 / dst_rate as f64).sin();
+                assert!(
+                    (y as f64 - expected).abs() < 2e-3,
+                    "{src_rate}->{dst_rate} n {n}: {y} vs {expected}"
+                );
+            }
         }
     }
 
@@ -171,24 +928,16 @@ mod tests {
     fn dry_audio_is_unchanged_in_place_with_distinct_stereo_inputs() {
         for sr in [44100.0, 48000.0, 96000.0] {
             for frames in [32, 127, 512] {
-                let mut state = prepared(sr, 24.0, 0.0);
+                let mut h = Harness::new(sr, 24.0, 0.0, &[vec![0.3; 900]]);
                 let mut left = [0.125; 512];
                 let mut right = [-0.3; 512];
-                let inputs = [left.as_ptr(), right.as_ptr()];
-                let outputs = [left.as_mut_ptr(), right.as_mut_ptr()];
-                unsafe {
-                    mpc_guitar_dsp_process(
-                        &mut state,
-                        inputs.as_ptr(),
-                        outputs.as_ptr(),
-                        2,
-                        2,
-                        frames,
-                        24.0,
-                        100.0,
-                        0.0,
-                    );
-                }
+                h.process(
+                    Some(0),
+                    &mut left[..frames],
+                    &mut right[..frames],
+                    &[frames],
+                    (24.0, 100.0, 0.0),
+                );
                 assert_eq!(left, [0.125; 512]);
                 assert_eq!(right, [-0.3; 512]);
             }
@@ -198,76 +947,62 @@ mod tests {
     #[test]
     fn wet_filter_impulse_matches_analytic_response_without_stereo_leakage() {
         for sr in [44100.0_f32, 96000.0] {
-            let mut state = prepared(sr, 0.0, 100.0);
+            let mut h = Harness::new(sr, 0.0, 100.0, &[]);
             let mut left = [0.0; 127];
             left[0] = 0.75;
-            let right = [0.0; 127];
-            let mut out_left = [0.0; 127];
-            let mut out_right = [1.0; 127];
-            let inputs = [left.as_ptr(), right.as_ptr()];
-            let outputs = [out_left.as_mut_ptr(), out_right.as_mut_ptr()];
-            unsafe {
-                mpc_guitar_dsp_process(
-                    &mut state,
-                    inputs.as_ptr(),
-                    outputs.as_ptr(),
-                    2,
-                    2,
-                    127,
-                    0.0,
-                    1700.0,
-                    100.0,
-                );
-            }
+            let mut right = [0.0; 127];
+            h.process(None, &mut left, &mut right, &[127], (0.0, 1700.0, 100.0));
             let decay = (-2.0 * std::f64::consts::PI * 1700.0 / sr as f64).exp();
-            for (n, actual) in out_left.iter().enumerate() {
+            for (n, actual) in left.iter().enumerate() {
                 let expected = 0.75 * (1.0 - decay) * decay.powi(n as i32);
                 assert!((*actual as f64 - expected).abs() < 1e-6);
             }
-            assert_eq!(out_right, [0.0; 127]);
+            assert_eq!(right, [0.0; 127]);
         }
     }
 
     #[test]
     fn gain_and_partial_mix_have_expected_levels_and_reset_clears_history() {
-        let mut state = prepared(48000.0, -6.0206, 25.0);
-        let left = [0.125; 512];
-        let right = [-0.3; 512];
-        let mut out_left = [0.0; 512];
-        let mut out_right = [0.0; 512];
-        let inputs = [left.as_ptr(), right.as_ptr()];
-        let outputs = [out_left.as_mut_ptr(), out_right.as_mut_ptr()];
-        unsafe {
-            mpc_guitar_dsp_process(
-                &mut state,
-                inputs.as_ptr(),
-                outputs.as_ptr(),
-                2,
-                2,
-                512,
-                -6.0206,
-                2500.0,
-                25.0,
-            );
-        }
+        let mut h = Harness::new(48000.0, -6.0206, 25.0, &[vec![0.5; 1000]]);
+        let mut left = [0.125; 512];
+        let mut right = [-0.3; 512];
+        h.process(None, &mut left, &mut right, &[512], (-6.0206, 2500.0, 25.0));
         // -6.0206 dB is half amplitude; 75% dry + 25% half-gain = 0.875.
-        assert!((out_left[511] - 0.125 * 0.875).abs() < 1e-6);
-        assert!((out_right[511] + 0.3 * 0.875).abs() < 1e-6);
-        unsafe {
-            mpc_guitar_dsp_reset(&mut state, 0.0, 100.0);
-            mpc_guitar_dsp_process(
-                &mut state,
-                core::ptr::null(),
-                outputs.as_ptr(),
-                0,
-                2,
-                512,
-                0.0,
-                2500.0,
-                100.0,
-            );
-        }
-        assert_eq!(out_left, [0.0; 512]);
-        assert_eq!(out_right, [0.0; 512]);
+        assert!((left[511] - 0.125 * 0.875).abs() < 1e-6);
+        assert!((right[511] + 0.3 * 0.875).abs() < 1e-6);
+
+        // Fill the long IR's history, then reset: silence in gives silence out.
+        let mut noise = Lcg(5).signal(2048);
+        let mut noise_r = noise.clone();
+        h.process(
+            Some(0),
+            &mut noise,
+            &mut noise_r,
+            &[256],
+            (0.0, 2500.0, 100.0),
+        );
+        unsafe { mpc_guitar_dsp_reset(&mut *h.state, 0.0, 100.0) };
+        let mut silent_l = [0.0; 2048];
+        let mut silent_r = [0.0; 2048];
+        h.process(
+            Some(0),
+            &mut silent_l,
+            &mut silent_r,
+            &[512],
+            (0.0, 2500.0, 100.0),
+        );
+        assert_eq!(silent_l, [0.0; 2048]);
+        assert_eq!(silent_r, [0.0; 2048]);
+    }
+
+    #[test]
+    fn state_fits_the_shells_storage() {
+        assert!(mpc_guitar_dsp_state_bytes() as usize <= STATE_BYTES);
+        assert_eq!(mpc_guitar_dsp_workspace_floats(PARTITION as i32), 0);
+        assert_eq!(
+            mpc_guitar_dsp_workspace_floats(PARTITION as i32 + 1),
+            (2 * FFT_SIZE) as i32
+        );
+        assert_eq!(mpc_guitar_ir_floats(0), PARTITION as i32);
     }
 }

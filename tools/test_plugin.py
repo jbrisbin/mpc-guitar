@@ -51,7 +51,10 @@ class PluginDisplayTest(unittest.TestCase):
                     self.assertAlmostEqual(effect.contents.getParameter(effect, 1), normalised)
             self.assertEqual(text(6, 1), "")  # No misleading Hz label on the 0–100 scale.
             self.assertEqual((text(7, 0), text(6, 0)), ("0.0", "dB"))
-            self.assertEqual((text(7, 2), text(6, 2)), ("0", "%"))
+            self.assertEqual((text(7, 2), text(6, 2)), ("100", "%"))  # Loads fully wet.
+            self.assertEqual(text(8, 3), "Cab")  # effGetParamName
+            effect.contents.setParameter(effect, 3, 0.0)
+            self.assertEqual(text(7, 3), "Direct")  # Index 0 is always the no-IR choice.
             for program, expected in [(0, "100"), (1, "61"), (2, "39")]:
                 dispatch(effect, 2, 0, program, None, 0)  # effSetProgram
                 self.assertEqual(text(7, 1), expected)
