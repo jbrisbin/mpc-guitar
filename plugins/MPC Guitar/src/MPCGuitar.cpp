@@ -48,8 +48,9 @@ enum ParamIndex
 };
 
 // Longer IRs are truncated: CPU cost grows with length, and guitar cabinet IRs
-// rarely need more than a few hundred milliseconds.
-constexpr double kMaxIrSeconds = 0.5;
+// rarely need more than a few hundred milliseconds. 1 s at 48 kHz is ~375
+// FFT partitions of work per block, so check CPU on the MPC with long IRs.
+constexpr double kMaxIrSeconds = 1.0;
 
 // An embedded IR, decoded once in the constructor (mono, at its file's rate).
 struct SourceIr

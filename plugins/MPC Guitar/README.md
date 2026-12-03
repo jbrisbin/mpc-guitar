@@ -13,7 +13,7 @@ drive before it.
 
 IRs are WAV files embedded at build time from `irs/` (see `irs/README.md`).
 Each is mixed to mono, resampled to the MPC's rate, normalised to unit energy,
-and truncated to 0.5 s.
+and truncated to 1 s.
 
 ## Controls and presets
 

@@ -9,7 +9,7 @@ the **Cab** parameter after the built-in **Direct** (no IR) choice.
   to both channels. The build fails with a message on anything else.
 - **Sample rate:** IRs are resampled to the MPC's rate when the plugin is
   prepared, so 44.1, 48, and 96 kHz files can be mixed.
-- **Length:** the first 0.5 s is used (`kMaxIrSeconds` in `src/MPCGuitar.cpp`).
+- **Length:** the first 1 s is used (`kMaxIrSeconds` in `src/MPCGuitar.cpp`).
   CPU cost grows with length; trim silent tails.
 - **Level:** each IR is normalised to unit energy, so switching cabinets keeps
   a similar loudness. Use Gain to trim.
