@@ -1,0 +1,5 @@
+.amp/in/
+/vendor/mpc-plugin-builder-sdk/
+__pycache__/
+*.pyc
+.DS_Store

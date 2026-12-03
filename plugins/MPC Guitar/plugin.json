@@ -1,0 +1,24 @@
+{
+  "name": "MPC Guitar",
+  "manufacturer": "Jon Brisbin",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "JGZ1",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "MPC Guitar",
+  "knobs": [
+    { "parameter": 0, "label": "Gain" },
+    { "parameter": 1, "label": "Tone" },
+    { "parameter": 2, "label": "Mix" }
+  ],
+  "shiftKnobs": [],
+  "file32": "VST/mpc-guitar-arm32.so",
+  "file64": "VST/mpc-guitar-arm64.so",
+  "description": "A stereo guitar-pedal development starter with gain, low-pass tone, and dry/wet mix. Loads dry; no amp or pedal model is implemented yet.",
+  "author": "Jon Brisbin",
+  "url": "",
+  "license": "MIT"
+}
