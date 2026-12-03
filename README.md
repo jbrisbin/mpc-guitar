@@ -50,6 +50,16 @@ and Q-Link skins, and `version.xml`, then validates the installable folder:
 Both ARM builds are included so you do not have to choose an MPC model now.
 The native library is for testing on your computer, not installation on the MPC.
 
+### Amp orbs
+
+`.agents/setup` prepares fresh orbs automatically once it is on the default
+branch. It installs missing Debian packages, the Rust toolchain and ARM targets
+from `rust-toolchain.toml`, and the pinned SDK. Running `make package` during
+setup also prepares Zig and the host simulator, builds both MPC architectures,
+and runs validation and tests. Repeated runs reuse installed tools and caches.
+Rust is added to the login-shell PATH so later commands can use `cargo` and
+`rustc`. No secrets, background services, or resume script are required.
+
 ## Daily commands
 
 ```sh

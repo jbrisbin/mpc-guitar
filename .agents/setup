@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+SECONDS=0
+
+echo "[setup ${SECONDS}s] Checking system dependencies"
+missing=()
+for package in ca-certificates curl git make python3 python3-venv; do
+    if [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)" != "install ok installed" ]]; then
+        missing+=("$package")
+    fi
+done
+if ((${#missing[@]})); then
+    apt=(apt-get)
+    if ((EUID != 0)); then
+        apt=(sudo env DEBIAN_FRONTEND=noninteractive apt-get)
+    fi
+    "${apt[@]}" update
+    "${apt[@]}" install -y --no-install-recommends "${missing[@]}"
+fi
+
+echo "[setup ${SECONDS}s] Preparing pinned Rust toolchain and ARM targets"
+export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+export PATH="$CARGO_HOME/bin:$PATH"
+if ! command -v rustup >/dev/null 2>&1; then
+    curl --compressed --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs |
+        sh -s -- -y --no-modify-path --default-toolchain none
+fi
+rustup toolchain install
+
+# Amp and supervised commands start in separate login shells after setup exits.
+cargo_path="export PATH=\"$CARGO_HOME/bin:\$PATH\""
+if ! grep -Fqx "$cargo_path" "$HOME/.bash_profile" 2>/dev/null; then
+    printf '\n%s\n' "$cargo_path" >> "$HOME/.bash_profile"
+fi
+
+echo "[setup ${SECONDS}s] Preparing pinned SDK, Zig, and native/ARM builds"
+# The SDK reuses its private Zig installation and host simulator on warm runs.
+make package
+echo "[setup ${SECONDS}s] Ready: toolchains, package validation, and tests passed"

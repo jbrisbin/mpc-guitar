@@ -1,4 +1,5 @@
 .amp/in/
+.amp/portals/
 /vendor/mpc-plugin-builder-sdk/
 __pycache__/
 *.pyc
