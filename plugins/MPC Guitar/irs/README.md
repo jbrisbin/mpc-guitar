@@ -4,9 +4,12 @@ Every `*.wav` file in this folder is embedded into the plugin at build time
 (`tools/build.py` generates `build/generated/mpc_guitar_irs.h`) and offered on
 the **Cab** parameter after the built-in **Direct** (no IR) choice.
 
-These are the IRs every copy of the plugin ships with. Users can add their own
-without a rebuild by copying WAVs into `Content/IRs/` in the installed plugin
-folder; those follow the factory IRs on Cab (see `../Content/IRs/README.txt`).
+These are the IRs every copy of the plugin ships with: a deliberately small
+set of six distinct cabinets so the plugin works out of the box. Users are
+expected to add their own without a rebuild by copying WAVs into `Content/IRs/`
+in the installed plugin folder; those follow the factory IRs on Cab (see
+`../Content/IRs/README.txt`, which lists free sources). Keep this set small:
+every factory IR adds to every library and every user's memory use.
 
 - **Formats:** PCM 8/16/24/32-bit or 32-bit float, any sample rate, mono or
   multichannel. Multichannel files are averaged to mono; the same IR is applied

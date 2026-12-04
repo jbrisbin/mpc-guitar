@@ -13,18 +13,20 @@ drive before it.
 
 IRs come from two places:
 
-- **Factory IRs** are WAV files embedded at build time from `irs/` (see
-  `irs/README.md`).
-- **Your IRs** are WAV files you copy onto the MPC, into `Content/IRs/` inside
-  the installed plugin folder. No rebuild is needed: remove and re-add the
+- **Factory IRs:** six distinct cabinets embedded at build time from `irs/`
+  (see `irs/README.md`), so the plugin works out of the box.
+- **Your IRs (recommended):** the cabinets you actually want to play through.
+  Copy WAV files onto the MPC, into `Content/IRs/` inside the installed plugin
+  folder. No rebuild is needed: remove and re-add the
   plugin (or reload the project) and they appear after the factory IRs. See
-  `Content/IRs/README.txt`. Up to 64 are loaded; unreadable files are skipped.
+  `Content/IRs/README.txt`, which also lists free IR sources. Up to 64 are
+  loaded; unreadable files are skipped.
 
 Each IR is mixed to mono, resampled to the MPC's rate, truncated to 1 s, and
 levelled to 0 dB average gain over the guitar range (80 Hz–8 kHz, equal weight
 per octave). Guitar comes out at about its dry level, and switching cabs keeps
-a similar loudness; individual resonances can still peak above that. Every loaded IR is kept in memory, prepared for
-the current sample rate, so very many long IRs use noticeable RAM (about 1 MB
+a similar loudness; individual resonances can still peak above that. Every
+loaded IR is kept in memory, prepared for the current sample rate, so very many long IRs use noticeable RAM (about 1 MB
 per second of IR at 48 kHz).
 
 Projects save the selected IR by name as well as by position, so adding or
@@ -177,12 +179,12 @@ preserve raw-pointer in-place processing.
 
 ### Factory impulse responses
 
-Cab choices 1–12 ("4x12 Selfish Gene" to "4x12 Superstring"):
-**IR: Darwin's Cat, darwinscat.com**, licensed under CC BY 4.0
-(<https://creativecommons.org/licenses/by/4.0/>). They are distributed
-unmodified apart from their file names.
+Cab choices 1–4 ("4x12 Selfish Gene", "4x12 Moonbow", "2x12 Red Spot",
+"1x10 Beagle 2"): **IR: Darwin's Cat, darwinscat.com**, licensed under
+CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). They are
+distributed unmodified apart from their file names.
 
-Cab choices 13–27 ("Brutal 01" to "Brutal 15"): Jester's Brutal Pack by Jester
+Cab choices 5–6 ("Brutal 01", "Brutal 03"): Jester's Brutal Pack by Jester
 Dyne Productions (<https://jester-dyne-productions.com>), released under CC0.
 Distributed unmodified apart from their file names.
 
