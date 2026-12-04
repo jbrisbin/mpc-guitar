@@ -49,6 +49,7 @@ unsafe extern "C" {
     pub(crate) fn sin(value: f64) -> f64;
     pub(crate) fn cos(value: f64) -> f64;
     fn sqrt(value: f64) -> f64;
+    fn pow(base: f64, exponent: f64) -> f64;
     #[cfg(not(test))]
     fn abort() -> !;
 }
@@ -343,7 +344,7 @@ pub extern "C" fn mpc_guitar_ir_resampled_frames(frames: i32, src_rate: f32, dst
 
 /// Resample an IR with a Blackman-windowed sinc (band-limited when
 /// downsampling). Output overall level is irrelevant: `mpc_guitar_ir_prepare`
-/// normalises energy afterwards.
+/// normalises the level afterwards.
 ///
 /// # Safety
 /// `src` must be readable for `src_frames` samples and `dst` writable for
@@ -405,9 +406,42 @@ pub unsafe extern "C" fn mpc_guitar_ir_resample(
     }
 }
 
-/// Normalise an IR to unit energy, split it into the direct-form head and FFT
-/// partitions, and write it to `storage` (see `MpcGuitarIr`). Returns 1 on
-/// success, 0 if `storage_floats` is smaller than `mpc_guitar_ir_floats`.
+/// Guitar band used for level normalisation, and how many log-spaced
+/// frequencies sample it (equal weight per octave, like pink noise).
+const BAND_LOW_HZ: f64 = 80.0;
+const BAND_HIGH_HZ: f64 = 8000.0;
+const BAND_POINTS: usize = 48;
+
+/// Mean power gain |H(f)|^2 of `samples` over the guitar band (Goertzel at
+/// each log-spaced frequency). A unit impulse gives exactly 1.
+fn band_power(samples: &[f32], sample_rate: f64) -> f64 {
+    let high = if BAND_HIGH_HZ < 0.45 * sample_rate {
+        BAND_HIGH_HZ
+    } else {
+        0.45 * sample_rate
+    };
+    let mut total = 0.0;
+    for i in 0..BAND_POINTS {
+        let t = i as f64 / (BAND_POINTS - 1) as f64;
+        let hz = BAND_LOW_HZ * unsafe { pow(high / BAND_LOW_HZ, t) };
+        let coeff = 2.0 * unsafe { cos(2.0 * core::f64::consts::PI * hz / sample_rate) };
+        let (mut s1, mut s2) = (0.0f64, 0.0f64);
+        for &x in samples {
+            let s = x as f64 + coeff * s1 - s2;
+            s2 = s1;
+            s1 = s;
+        }
+        total += s1 * s1 + s2 * s2 - coeff * s1 * s2;
+    }
+    total / BAND_POINTS as f64
+}
+
+/// Normalise an IR to 0 dB average gain over the guitar band (80 Hz–8 kHz,
+/// equal weight per octave), so cabinets play at about the input's level and
+/// at similar levels to each other. Then split it into the direct-form head
+/// and FFT partitions and write it to `storage` (see `MpcGuitarIr`). Returns 1
+/// on success, 0 if `storage_floats` is smaller than `mpc_guitar_ir_floats`.
+/// `sample_rate` is the rate of `samples` (the host rate after resampling).
 ///
 /// # Safety
 /// `out` must be writable; `storage` writable for `storage_floats` floats and
@@ -420,6 +454,7 @@ pub unsafe extern "C" fn mpc_guitar_ir_prepare(
     storage_floats: i32,
     samples: *const f32,
     frames: i32,
+    sample_rate: f32,
 ) -> i32 {
     let frames = if samples.is_null() { 0 } else { frames.max(0) };
     let needed = mpc_guitar_ir_floats(frames);
@@ -433,11 +468,15 @@ pub unsafe extern "C" fn mpc_guitar_ir_prepare(
         &[]
     };
 
-    let energy: f64 = samples.iter().map(|&s| s as f64 * s as f64).sum();
-    let scale = if energy > 1e-30 {
-        1.0 / unsafe { sqrt(energy) }
+    let power = if is_rate(sample_rate) {
+        band_power(samples, sample_rate as f64)
     } else {
-        1.0
+        0.0
+    };
+    let scale = if power > 1e-30 {
+        1.0 / unsafe { sqrt(power) }
+    } else {
+        1.0 // silent in the guitar band: leave as is
     };
     let tap = |i: usize| samples.get(i).map_or(0.0, |&s| (s as f64 * scale) as f32);
 
@@ -655,6 +694,7 @@ mod tests {
                         buffer.len() as i32,
                         ir.as_ptr(),
                         ir.len() as i32,
+                        sr,
                     )
                 };
                 assert_eq!(ok, 1);
@@ -726,9 +766,28 @@ mod tests {
         }
     }
 
-    fn normalised(ir: &[f32]) -> Vec<f64> {
-        let energy: f64 = ir.iter().map(|&s| s as f64 * s as f64).sum();
-        ir.iter().map(|&s| s as f64 / energy.sqrt()).collect()
+    /// Reference guitar-band power by direct DFT (independent of Goertzel).
+    fn reference_band_power(ir: &[f64], sr: f64) -> f64 {
+        let high = BAND_HIGH_HZ.min(0.45 * sr);
+        (0..BAND_POINTS)
+            .map(|i| {
+                let hz =
+                    BAND_LOW_HZ * (high / BAND_LOW_HZ).powf(i as f64 / (BAND_POINTS - 1) as f64);
+                let w = 2.0 * std::f64::consts::PI * hz / sr;
+                let (re, im) = ir.iter().enumerate().fold((0.0, 0.0), |(re, im), (n, &h)| {
+                    (re + h * (w * n as f64).cos(), im - h * (w * n as f64).sin())
+                });
+                re * re + im * im
+            })
+            .sum::<f64>()
+            / BAND_POINTS as f64
+    }
+
+    /// The IR scaled to 0 dB average guitar-band gain, as prepare should.
+    fn normalised(ir: &[f32], sr: f64) -> Vec<f64> {
+        let h: Vec<f64> = ir.iter().map(|&s| s as f64).collect();
+        let scale = 1.0 / reference_band_power(&h, sr).sqrt();
+        h.iter().map(|&s| s * scale).collect()
     }
 
     fn direct_convolution(x: &[f32], h: &[f64]) -> Vec<f64> {
@@ -772,7 +831,7 @@ mod tests {
     }
 
     /// The core convolver equals direct-form convolution with the
-    /// energy-normalised IR, for IR lengths around every partition edge.
+    /// band-normalised IR, for IR lengths around every partition edge.
     #[test]
     fn convolution_matches_direct_form_with_zero_latency() {
         let mut rng = Lcg(42);
@@ -781,8 +840,8 @@ mod tests {
             let mut h = Harness::new(48000.0, 0.0, 100.0, core::slice::from_ref(&ir));
             let left = rng.signal(2000);
             let right = rng.signal(2000);
-            let expected_l = direct_convolution(&left, &normalised(&ir));
-            let expected_r = direct_convolution(&right, &normalised(&ir));
+            let expected_l = direct_convolution(&left, &normalised(&ir, 48000.0));
+            let expected_r = direct_convolution(&right, &normalised(&ir, 48000.0));
             let requested = h.irs[0];
             for n in 0..left.len() {
                 let out = h.state.convolve([left[n], right[n]], &requested);
@@ -830,8 +889,8 @@ mod tests {
         let b = rng.signal(1500);
         let mut h = Harness::new(48000.0, 0.0, 100.0, &[a.clone(), b.clone()]);
         let x = rng.signal(4000);
-        let ya = direct_convolution(&x, &normalised(&a));
-        let yb = direct_convolution(&x, &normalised(&b));
+        let ya = direct_convolution(&x, &normalised(&a, 48000.0));
+        let yb = direct_convolution(&x, &normalised(&b, 48000.0));
         let (ia, ib) = (h.irs[0], h.irs[1]);
         let switch_at: usize = 1000; // mid-partition; latches at 1024
         let latch = switch_at.next_multiple_of(PARTITION);
@@ -850,13 +909,17 @@ mod tests {
     }
 
     #[test]
-    fn prepared_ir_is_energy_normalised_and_direct_is_identity() {
-        let ir = vec![0.0, 2.0, 0.0, -2.0];
+    fn flat_ir_is_normalised_to_unity_and_direct_is_identity() {
+        // A delayed impulse of gain 2 is flat: it is scaled to exactly 1.
+        let ir = vec![0.0, 2.0];
         let mut h = Harness::new(48000.0, 0.0, 100.0, &[ir]);
         let head = h.irs[0].head();
-        let s = 1.0 / 8.0f32.sqrt();
-        assert!((head[PARTITION - 2] - 2.0 * s).abs() < 1e-7);
-        assert!((head[PARTITION - 4] + 2.0 * s).abs() < 1e-7);
+        assert!((head[PARTITION - 2] - 1.0).abs() < 1e-6);
+        assert!(
+            head.iter()
+                .enumerate()
+                .all(|(i, &t)| i == PARTITION - 2 || t == 0.0)
+        );
         assert_eq!(h.irs[0].partitions, 0);
         let direct = dirac();
         for n in 0..300 {
@@ -869,10 +932,54 @@ mod tests {
         let samples = [1.0f32; 300];
         assert_eq!(
             unsafe {
-                mpc_guitar_ir_prepare(&mut desc, tiny.as_mut_ptr(), 4, samples.as_ptr(), 300)
+                mpc_guitar_ir_prepare(
+                    &mut desc,
+                    tiny.as_mut_ptr(),
+                    4,
+                    samples.as_ptr(),
+                    300,
+                    48000.0,
+                )
             },
             0
         );
+    }
+
+    /// A resonant, cabinet-like IR comes out at 0 dB average gain over the
+    /// guitar band at any level and rate, where unit energy would be loud.
+    #[test]
+    fn resonant_ir_plays_at_unity_guitar_band_gain() {
+        for sr in [44100.0f32, 48000.0, 96000.0] {
+            for level in [0.01f32, 1.0, 30.0] {
+                // Two decaying resonances (~110 Hz and ~2.5 kHz), 2000 samples.
+                let ir: Vec<f32> = (0..2000)
+                    .map(|n| {
+                        let t = n as f32 / sr;
+                        level
+                            * ((-t * 60.0).exp() * (2.0 * std::f32::consts::PI * 110.0 * t).sin()
+                                + 0.7
+                                    * (-t * 400.0).exp()
+                                    * (2.0 * std::f32::consts::PI * 2500.0 * t).sin())
+                    })
+                    .collect();
+                let mut h = Harness::new(sr, 0.0, 100.0, core::slice::from_ref(&ir));
+                // The convolver's impulse response is the prepared IR.
+                let requested = h.irs[0];
+                let response: Vec<f64> = (0..2000)
+                    .map(|n| {
+                        h.state
+                            .convolve([if n == 0 { 1.0 } else { 0.0 }, 0.0], &requested)[0]
+                            as f64
+                    })
+                    .collect();
+                let gain_db = 10.0 * reference_band_power(&response, sr as f64).log10();
+                assert!(gain_db.abs() < 0.01, "{sr} Hz, level {level}: {gain_db} dB");
+                // Unit-energy scaling would have made this IR clearly louder.
+                let energy: f64 = ir.iter().map(|&s| (s as f64).powi(2)).sum();
+                let unit: Vec<f64> = ir.iter().map(|&s| s as f64 / energy.sqrt()).collect();
+                assert!(10.0 * reference_band_power(&unit, sr as f64).log10() > 3.0);
+            }
+        }
     }
 
     #[test]

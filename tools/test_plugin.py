@@ -2,10 +2,16 @@
 """Check the native plugin's public VST parameter display contract."""
 
 import ctypes as ct
+import json
+import math
+import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
+import tempfile
 import unittest
+import wave
 
 
 # Only the ABI prefix needed for parameter access, from mpc_vst2_abi.h.
@@ -70,6 +76,93 @@ class PluginDisplayTest(unittest.TestCase):
             dispatch(effect, 1, 0, 0, None, 0)  # effClose
 
 
+def probe(library_path, chunk_hex, select):
+    """Run in a fresh process (MPC_PLUGIN_FOLDER is read once per process).
+    Prints the Cab choices, the selected choice, and the saved state chunk."""
+    library = ct.CDLL(library_path)
+    host = Dispatcher(lambda effect, opcode, index, value, ptr, opt: 2400 if opcode == 1 else 0)
+    library.VSTPluginMain.argtypes = [Dispatcher]
+    library.VSTPluginMain.restype = EffectPtr
+    effect = library.VSTPluginMain(host)
+    dispatch = effect.contents.dispatcher
+
+    def display():
+        buffer = ct.create_string_buffer(64)
+        dispatch(effect, 7, 3, 0, buffer, 0)  # effGetParamDisplay
+        return buffer.value.decode()
+
+    dispatch(effect, 0, 0, 0, None, 0)  # effOpen
+    if chunk_hex:
+        chunk = ct.create_string_buffer(bytes.fromhex(chunk_hex))
+        dispatch(effect, 24, 0, len(chunk.raw) - 1, chunk, 0)  # effSetChunk
+    selected = display()
+    # Choices are evenly spaced in 0..1, so a fine sweep finds each one in order.
+    choices = []
+    for step in range(2001):
+        effect.contents.setParameter(effect, 3, step / 2000)
+        if not choices or choices[-1] != display():
+            choices.append(display())
+    if select:
+        effect.contents.setParameter(effect, 3, choices.index(select) / (len(choices) - 1))
+    data = ct.c_void_p()
+    size = dispatch(effect, 23, 0, 0, ct.byref(data), 0)  # effGetChunk
+    saved = ct.string_at(data, size).hex()
+    dispatch(effect, 1, 0, 0, None, 0)  # effClose
+    print(json.dumps({"choices": choices, "selected": selected, "chunk": saved}))
+
+
+def write_ir(path, frames=2000, rate=48000):
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(struct.pack("<h", int(20000 * math.exp(-n / 300.0) * math.cos(n)))
+                               for n in range(frames)))
+
+
+class UserIrTest(unittest.TestCase):
+    """User IRs in Content/IRs/ load without a rebuild and survive list changes."""
+
+    def run_plugin(self, folder, chunk="", select=""):
+        env = dict(os.environ, MPC_PLUGIN_FOLDER=str(folder))
+        out = subprocess.run([sys.executable, __file__, "--probe", str(LIBRARY), chunk, select],
+                             env=env, check=True, capture_output=True, text=True).stdout
+        return json.loads(out)
+
+    def test_user_irs_are_listed_skipped_and_restored_by_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            empty = self.run_plugin(folder)
+            self.assertEqual(empty["choices"][0], "Direct")
+            factory = empty["choices"][1:]
+
+            irs = folder / "Content" / "IRs"
+            irs.mkdir(parents=True)
+            write_ir(irs / "02 - Zeta.wav")
+            write_ir(irs / "01_Alpha.WAV", rate=44100)
+            write_ir(irs / "Long.wav", frames=150000)  # truncated to 1 s; sorts after digits
+            (irs / "._Zeta.wav").write_bytes(b"\0" * 64)  # macOS metadata: ignored
+            (irs / "broken.wav").write_bytes(b"not a wav file")  # unreadable: skipped
+            (irs / "notes.txt").write_text("ignored")
+
+            first = self.run_plugin(folder, select="Zeta")
+            self.assertEqual(first["choices"], ["Direct", *factory, "Alpha", "Zeta", "Long"])
+
+            # Adding a file before Zeta moves its index; the project still finds it.
+            write_ir(irs / "00 - Aardvark.wav")
+            moved = self.run_plugin(folder, chunk=first["chunk"])
+            self.assertEqual(moved["choices"], ["Direct", *factory, "Aardvark", "Alpha", "Zeta", "Long"])
+            self.assertEqual(moved["selected"], "Zeta")
+
+            # If the saved IR is gone, the saved index is kept.
+            (irs / "02 - Zeta.wav").unlink()
+            gone = self.run_plugin(folder, chunk=first["chunk"])
+            self.assertEqual(gone["selected"], gone["choices"][first["choices"].index("Zeta")])
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--probe"]:
+        probe(*sys.argv[2:5])
+        sys.exit(0)
     LIBRARY = Path(sys.argv.pop(1)).resolve()
     unittest.main()

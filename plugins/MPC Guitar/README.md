@@ -11,9 +11,29 @@ one-pole low-pass tone control, then blends with the dry input. It loads at
 latency**. No distortion or amp model is implemented yet; put an amp or
 drive before it.
 
-IRs are WAV files embedded at build time from `irs/` (see `irs/README.md`).
-Each is mixed to mono, resampled to the MPC's rate, normalised to unit energy,
-and truncated to 1 s.
+IRs come from two places:
+
+- **Factory IRs** are WAV files embedded at build time from `irs/` (see
+  `irs/README.md`).
+- **Your IRs** are WAV files you copy onto the MPC, into `Content/IRs/` inside
+  the installed plugin folder. No rebuild is needed: remove and re-add the
+  plugin (or reload the project) and they appear after the factory IRs. See
+  `Content/IRs/README.txt`. Up to 64 are loaded; unreadable files are skipped.
+
+Each IR is mixed to mono, resampled to the MPC's rate, truncated to 1 s, and
+levelled to 0 dB average gain over the guitar range (80 Hz–8 kHz, equal weight
+per octave). Guitar comes out at about its dry level, and switching cabs keeps
+a similar loudness; individual resonances can still peak above that. Every loaded IR is kept in memory, prepared for
+the current sample rate, so very many long IRs use noticeable RAM (about 1 MB
+per second of IR at 48 kHz).
+
+Projects save the selected IR by name as well as by position, so adding or
+removing IRs does not switch a project to a different cab. If a project's IR
+is no longer installed, the Cab position it was saved with is used.
+
+When updating the plugin, keep your IRs: copy `Content/IRs/` out first, or
+replace only the `VST/` folder and the other files rather than the whole
+plugin folder.
 
 ## Controls and presets
 
@@ -21,7 +41,7 @@ The MPC touchscreen has one **MAIN** page; Gain, Tone, Mix, and Cab form a
 single Q-Link row group (Q-Links 13–16 in Screen mode, 1–4 in Program mode).
 Its custom pedal skin uses an ivory background, burgundy accents, and four
 staggered rotary controls. Mix is a knob, not a fader. **Cab** is a knob too:
-turning or dragging it moves through Direct and then the embedded IRs, and its
+turning or dragging it moves through Direct and then the IRs, and its
 value shows the selected name. The knob artwork sweeps smoothly while the
 plugin rounds its position to the nearest choice. Double-tap or Enter opens the
 large knob editor, not a list.
@@ -31,7 +51,7 @@ large knob editor, not a list.
 | Gain | −24 to +24 dB | 0 dB | Wet-path level; does not affect dry audio |
 | Tone | 0–100 | 100 | Wet-path low-pass cutoff; 0 = 100 Hz, 100 = 20 kHz, limited below Nyquist |
 | Mix | 0–100% | 100% | Dry/wet blend; 0% passes the input unchanged |
-| Cab | Direct, then `irs/` files | first IR | Impulse response; Direct = no convolution. Changes crossfade over ~12 ms |
+| Cab | Direct, factory IRs, then your IRs | first IR | Impulse response; Direct = no convolution. Changes crossfade over ~12 ms |
 
 Tone displays its logarithmic knob position multiplied by 100, rounded to the
 nearest integer. The midpoint (50) is about 1.41 kHz; only the display changes,
@@ -93,10 +113,12 @@ and **Mix**; SHIFT + knob 1 is **Cab**. The Sample has no plugin edit screen.
 - `dsp/src/lib.rs` - Rust audio processing (partitioned convolution, IR
   resampling and preparation, tone, mix) and DSP tests.
 - `dsp/src/fft.rs` - fixed-size, allocation-free FFT used by the convolver.
-- `irs/` - impulse-response WAV files embedded into the plugin at build time.
+- `irs/` - factory impulse-response WAV files embedded into the plugin at build time.
+- `Content/IRs/README.txt` - packaged into the plugin folder, where users add their own IRs.
 - `dsp/Cargo.toml` and `dsp/Cargo.lock` - dependency-free Rust static library.
 - `src/MPCGuitar.cpp` - SDK shell: parameters, presets, host callbacks, and IR
-  housekeeping (decoding, per-rate preparation, memory, IR selection).
+  housekeeping (embedded and user IR loading, per-rate preparation, memory,
+  IR selection, saving the selected IR by name).
 - `src/mpc_guitar_dsp.h` - C ABI shared with Rust; Rust state is an opaque block.
 - `skins/TUI.json` - custom touchscreen layout, control bounds, and parameter bindings.
 - `skins/Q-Links.json` - hardware knob mapping; independent of touchscreen positions.
@@ -126,12 +148,12 @@ The `pedalBi` and `pedalUni` component definitions provide live names/values,
 focus feedback, vertical touch dragging, and double-tap / Enter editors.
 Keep their actions and handle remapping when changing their appearance.
 Cab reuses `pedalUni`. It has no `replacementStrings` entry because its
-choice list depends on the files in `irs/` at build time, and an entry must
-list exactly as many strings as the parameter has choices. Without one, the
+choice list depends on the files in `irs/` at build time and in
+`Content/IRs/` on the MPC, and an entry must list exactly as many strings as
+the parameter has choices. Without one, the
 MPC shows the plugin's own display text (the IR name), and the framework
 rounds the knob's 0–1 position to the nearest choice. A `MenuOverlay` list needs
-`replacementStrings`, so add one only if the IR set is fixed, and update it
-whenever `irs/` changes.
+`replacementStrings`, so it cannot be used while users can add IRs.
 **Preserve key order and the two consecutive `version` keys in each
 KnobOverlay's data.** The firmware expects both; a normal JSON parse/write
 round-trip discards the first and can break overlay loading.
@@ -152,6 +174,22 @@ the constructor or `prepare()`. Keep `STATE_BYTES` in `lib.rs` equal to
 preserve raw-pointer in-place processing.
 
 ## License and attribution
+
+### Factory impulse responses
+
+Cab choices 1–12 ("4x12 Selfish Gene" to "4x12 Superstring"):
+**IR: Darwin's Cat, darwinscat.com**, licensed under CC BY 4.0
+(<https://creativecommons.org/licenses/by/4.0/>). They are distributed
+unmodified apart from their file names.
+
+Cab choices 13–27 ("Brutal 01" to "Brutal 15"): Jester's Brutal Pack by Jester
+Dyne Productions (<https://jester-dyne-productions.com>), released under CC0.
+Distributed unmodified apart from their file names.
+
+Full credits, original file names, and licence text: `irs/CREDITS.md` and
+`irs/LICENSE-darwinscat.txt` in the source repository.
+
+### Code
 
 Derived from the official inMusic MPC Plugin SDK effect template and framework.
 The Rust filter and smoothing code are ported from that MIT-licensed template.

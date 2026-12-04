@@ -106,9 +106,14 @@ C ABI; this does not affect the MPC builds.
 
 ## Author your pedal
 
-- [`plugins/MPC Guitar/irs/`](plugins/MPC%20Guitar/irs/README.md): **drop IR
-  WAV files here**. `tools/build.py` validates and embeds them; each becomes a
-  choice on the **Cab** parameter after **Direct** (no IR).
+- [`plugins/MPC Guitar/irs/`](plugins/MPC%20Guitar/irs/README.md): **factory
+  IR WAV files**. `tools/build.py` validates and embeds them; each becomes a
+  choice on the **Cab** parameter after **Direct** (no IR). Only add IRs you
+  may redistribute.
+- **Your own IRs need no rebuild:** copy WAVs into `Content/IRs/` inside the
+  installed plugin folder on the MPC, then reload the plugin. They follow the
+  factory IRs on Cab. To try this on your computer, set `MPC_PLUGIN_FOLDER` to
+  a folder containing `Content/IRs/` before loading the native library.
 - [`plugins/MPC Guitar/dsp/src/lib.rs`](plugins/MPC%20Guitar/dsp/src/lib.rs):
   **the sound**. Rust does convolution, IR resampling/normalisation/partitioning,
   gain, filtering, smoothing, and mixing. The convolver runs the first 128 IR
@@ -138,8 +143,8 @@ Keep UID **`JGZ1`** identical in the manifest and C++. Once you start saving MPC
 projects, preserve the parameter IDs (`gain`, `tone`, `mix`, `ir`) and their order;
 append new parameters rather than inserting or renaming them. Keep presets,
 UI controls, and knob mappings in sync. Parameter 0 must remain side-effect-free
-because the MPC nudges it during load. Cab is saved as an index, so add new IR
-files at the end of the file-name order.
+because the MPC nudges it during load. Projects save Cab by IR name as well as
+by index, so the Cab list may differ between installs.
 
 The Rust crate uses `no_std`, has no external crates or heap allocator, and
 uses the C math library. The C++ shell owns all DSP memory for every plugin
