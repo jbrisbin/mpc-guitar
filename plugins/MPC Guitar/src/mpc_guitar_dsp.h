@@ -34,9 +34,11 @@ int32_t mpc_guitar_ir_resampled_frames(int32_t frames, float srcRate, float dstR
 // IR preparation (NOT real-time).
 void mpc_guitar_ir_resample(const float* src, int32_t srcFrames, float srcRate,
                             float* dst, int32_t dstFrames, float dstRate);
-// Normalises to unit energy. Returns 1 on success, 0 if storage is too small.
+// Normalises to 0 dB average gain over 80 Hz-8 kHz (equal weight per octave).
+// `sampleRate` is the rate of `samples`. Returns 1 on success, 0 if storage
+// is too small.
 int32_t mpc_guitar_ir_prepare(MpcGuitarIr* out, float* storage, int32_t storageFloats,
-                              const float* samples, int32_t frames);
+                              const float* samples, int32_t frames, float sampleRate);
 
 // Lifecycle and audio. `workspace` must hold mpc_guitar_dsp_workspace_floats()
 // for the longest IR that will be passed to process().
