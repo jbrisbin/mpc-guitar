@@ -1,7 +1,7 @@
 {
   "name": "MPC Guitar",
   "manufacturer": "MPC Guitar Project",
-  "version": "1.2.0",
+  "version": "1.3.2",
   "format": "vst2",
   "kind": "effect",
   "uid": "JGZ1",
@@ -15,11 +15,13 @@
     { "parameter": 2, "label": "Mix" }
   ],
   "shiftKnobs": [
-    { "parameter": 3, "label": "Cab" }
+    { "parameter": 3, "label": "Cab" },
+    { "parameter": 4, "label": "Sens" },
+    { "parameter": 5, "label": "Sweep" }
   ],
   "file32": "VST/mpc-guitar-arm32.so",
   "file64": "VST/mpc-guitar-arm64.so",
-  "description": "A stereo impulse-response (cabinet) convolver with selectable embedded IRs, wet gain, low-pass tone, and dry/wet mix.",
+  "description": "A stereo guitar cabinet convolver with a two-control touch-sensitive wah, wet gain, tone, and dry/wet mix.",
   "author": "MPC Guitar contributors",
   "url": "",
   "license": "MIT"

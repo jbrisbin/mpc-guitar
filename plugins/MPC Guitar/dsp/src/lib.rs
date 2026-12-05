@@ -1,5 +1,5 @@
 //! MPC Guitar audio processing:
-//! impulse-response convolution -> wet gain -> one-pole low-pass -> dry/wet mix.
+//! touch wah -> impulse-response convolution -> wet gain -> low-pass -> dry/wet mix.
 //!
 //! The convolver is zero-latency and uniformly partitioned:
 //! * the first `PARTITION` taps of the IR run as a direct-form FIR every sample;
@@ -120,6 +120,84 @@ fn tail_partitions(frames: i32) -> usize {
         .div_ceil(PARTITION)
 }
 
+/// Stereo-linked envelope and independent TPT low-pass filters. The filter
+/// equations are ported from the MIT-licensed SDK dsp/svf.h (Andy Simper).
+/// Precompute the logarithmic cutoff/tan mapping: no transcendentals per sample.
+#[repr(C)]
+struct TouchWah {
+    envelope: f32,
+    sensitivity: f32,
+    sweep: f32,
+    blend: f32,
+    attack: f32,
+    release: f32,
+    smoothing: f32,
+    cutoff: [f32; 129],
+    integrators: [[f32; 2]; 2],
+}
+
+impl TouchWah {
+    fn prepare(&mut self, sample_rate: f32) {
+        self.attack = 1.0 - unsafe { expf(-1.0 / (0.003 * sample_rate)) };
+        self.release = 1.0 - unsafe { expf(-1.0 / (0.120 * sample_rate)) };
+        self.smoothing = 1.0 - unsafe { expf(-1.0 / (0.005 * sample_rate)) };
+        for (i, value) in self.cutoff.iter_mut().enumerate() {
+            let hz =
+                (350.0 * unsafe { powf(3000.0 / 350.0, i as f32 / 128.0) }).min(0.45 * sample_rate);
+            let angle = core::f64::consts::PI * hz as f64 / sample_rate as f64;
+            *value = (unsafe { sin(angle) / cos(angle) }) as f32;
+        }
+    }
+
+    fn reset(&mut self, sensitivity: f32, sweep: f32) {
+        self.envelope = 0.0;
+        self.sensitivity = db_to_gain(-6.0 + sensitivity * 0.48);
+        self.sweep = sweep * 0.01;
+        self.blend = (sweep * 0.2).min(1.0);
+        self.integrators = [[0.0; 2]; 2];
+    }
+
+    fn process(&mut self, input: [f32; 2], sensitivity: f32, sweep: f32) -> [f32; 2] {
+        self.sensitivity += self.smoothing * (sensitivity - self.sensitivity);
+        self.sweep += self.smoothing * (sweep - self.sweep);
+        let blend = (sweep * 20.0).min(1.0);
+        self.blend += self.smoothing * (blend - self.blend);
+        // Reach an exact bypass after the release ramp, not a permanent residue.
+        if blend == 0.0 && self.blend < 1.0e-7 {
+            self.blend = 0.0;
+        }
+
+        let level = input[0].abs().max(input[1].abs());
+        let coefficient = if level > self.envelope {
+            self.attack
+        } else {
+            self.release
+        };
+        self.envelope += coefficient * (level - self.envelope);
+        // Reserve substantial travel for 75–100 instead of flattening at the top.
+        let depth = self.sweep * self.sweep;
+        let position = (self.envelope * self.sensitivity).min(1.0) * depth * 128.0;
+        let index = (position as usize).min(127);
+        let fraction = position - index as f32;
+        let g = self.cutoff[index] + fraction * (self.cutoff[index + 1] - self.cutoff[index]);
+        let k = 1.0 / 2.5; // Fixed Q = 2.5 for a more pronounced wah vowel.
+        let a1 = 1.0 / (1.0 + g * (g + k));
+        let a2 = g * a1;
+        let a3 = g * a2;
+        let mut output = input;
+        for channel in 0..2 {
+            let state = &mut self.integrators[channel];
+            let v3 = input[channel] - state[1];
+            let v1 = a1 * state[0] + a2 * v3;
+            let low = state[1] + a2 * state[0] + a3 * v3;
+            state[0] = 2.0 * v1 - state[0];
+            state[1] = 2.0 * low - state[1];
+            output[channel] += self.blend * (low - input[channel]);
+        }
+        output
+    }
+}
+
 /// DSP state. The C++ shell reserves `STATE_BYTES` of aligned storage for it
 /// and never looks inside; only Rust interprets the layout.
 #[repr(C)]
@@ -128,6 +206,7 @@ pub struct MpcGuitarDsp {
     filters: [f32; 2],
     gain: f32,
     mix: f32,
+    wah: TouchWah,
 
     /// Sample index within the current partition; also the history write index.
     position: usize,
@@ -537,6 +616,8 @@ pub unsafe extern "C" fn mpc_guitar_dsp_prepare(
     workspace_floats: i32,
     gain_db: f32,
     mix_percent: f32,
+    wah_sensitivity: f32,
+    wah_sweep: f32,
 ) {
     // All-zero bytes are a valid state (null pointers, zero numbers), so
     // zero first, then initialise in place: the shell's storage does not need
@@ -544,12 +625,13 @@ pub unsafe extern "C" fn mpc_guitar_dsp_prepare(
     unsafe { state.write_bytes(0, 1) };
     let state = unsafe { &mut *state };
     state.sample_rate = sample_rate;
+    state.wah.prepare(sample_rate);
     state.fft.init();
     if !workspace.is_null() && workspace_floats > 0 {
         state.fdl = workspace as *mut [Complex; FFT_SIZE];
         state.fdl_slots = workspace_floats as usize / (2 * FFT_SIZE);
     }
-    unsafe { mpc_guitar_dsp_reset(state, gain_db, mix_percent) };
+    unsafe { mpc_guitar_dsp_reset(state, gain_db, mix_percent, wah_sensitivity, wah_sweep) };
 }
 
 /// Clear all audio history and snap smoothers to the current parameter values.
@@ -561,11 +643,14 @@ pub unsafe extern "C" fn mpc_guitar_dsp_reset(
     state: *mut MpcGuitarDsp,
     gain_db: f32,
     mix_percent: f32,
+    wah_sensitivity: f32,
+    wah_sweep: f32,
 ) {
     let state = unsafe { &mut *state };
     state.clear_audio();
     state.gain = db_to_gain(gain_db);
     state.mix = mix_percent * 0.01;
+    state.wah.reset(wah_sensitivity, wah_sweep);
 }
 
 /// Process planar audio, including input/output buffers that alias in place.
@@ -595,6 +680,8 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     gain_db: f32,
     tone_hz: f32,
     mix_percent: f32,
+    wah_sensitivity: f32,
+    wah_sweep: f32,
 ) {
     let state = unsafe { &mut *state };
     let requested = if ir.is_null() {
@@ -605,6 +692,8 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     let channels = num_outputs.clamp(0, 2) as usize;
     let target_gain = db_to_gain(gain_db);
     let target_mix = mix_percent * 0.01;
+    let target_sensitivity = db_to_gain(-6.0 + wah_sensitivity * 0.48);
+    let target_sweep = wah_sweep * 0.01;
     // Avoid f32::clamp's panic path; keeps unwinding code out of the DSP.
     let upper = 0.45 * state.sample_rate;
     let cutoff = if tone_hz < 10.0 {
@@ -639,7 +728,8 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
             }
         }
 
-        let convolved = state.convolve(dry, &requested);
+        let wah = state.wah.process(dry, target_sensitivity, target_sweep);
+        let convolved = state.convolve(wah, &requested);
         for channel in 0..channels {
             let wet = convolved[channel] * state.gain;
             state.filters[channel] += coefficient * (wet - state.filters[channel]);
@@ -665,6 +755,7 @@ mod tests {
         _workspace: Vec<f32>,
         storage: Vec<Vec<f32>>,
         irs: Vec<MpcGuitarIr>,
+        wah: (f32, f32),
     }
 
     impl Harness {
@@ -680,6 +771,8 @@ mod tests {
                     workspace.len() as i32,
                     gain,
                     mix,
+                    50.0,
+                    0.0,
                 );
             }
             let mut storage = Vec::new();
@@ -706,6 +799,7 @@ mod tests {
                 _workspace: workspace,
                 storage,
                 irs: prepared,
+                wah: (50.0, 0.0),
             }
         }
 
@@ -744,6 +838,8 @@ mod tests {
                         params.0,
                         params.1,
                         params.2,
+                        self.wah.0,
+                        self.wah.1,
                     );
                 }
                 start += n;
@@ -1036,6 +1132,7 @@ mod tests {
         for sr in [44100.0, 48000.0, 96000.0] {
             for frames in [32, 127, 512] {
                 let mut h = Harness::new(sr, 24.0, 0.0, &[vec![0.3; 900]]);
+                h.wah = (100.0, 100.0);
                 let mut left = [0.125; 512];
                 let mut right = [-0.3; 512];
                 h.process(
@@ -1088,7 +1185,7 @@ mod tests {
             &[256],
             (0.0, 2500.0, 100.0),
         );
-        unsafe { mpc_guitar_dsp_reset(&mut *h.state, 0.0, 100.0) };
+        unsafe { mpc_guitar_dsp_reset(&mut *h.state, 0.0, 100.0, 50.0, 0.0) };
         let mut silent_l = [0.0; 2048];
         let mut silent_r = [0.0; 2048];
         h.process(
@@ -1100,6 +1197,160 @@ mod tests {
         );
         assert_eq!(silent_l, [0.0; 2048]);
         assert_eq!(silent_r, [0.0; 2048]);
+    }
+
+    #[test]
+    fn wah_opens_with_input_sensitivity_and_sweep_without_boosting_dc() {
+        // A tiny 8 kHz probe on a positive DC level separates detector level
+        // from measured audio gain. Well above 3 kHz, opening the low-pass
+        // always increases the probe; resonance cannot reverse the comparison.
+        let gain = |level: f32, sensitivity: f32, sweep: f32| {
+            let mut h = Harness::new(44100.0, 0.0, 100.0, &[]);
+            h.wah = (sensitivity, sweep);
+            let mut left: Vec<f32> = (0..44100)
+                .map(|n| {
+                    level
+                        + 0.001 * (2.0 * core::f32::consts::PI * 8000.0 * n as f32 / 44100.0).sin()
+                })
+                .collect();
+            let mut right = vec![0.0; left.len()];
+            h.process(
+                None,
+                &mut left,
+                &mut right,
+                &[32, 127, 512],
+                (0.0, 20000.0, 100.0),
+            );
+            assert!(
+                right.iter().all(|&x| x == 0.0),
+                "wah must not leak stereo audio"
+            );
+            let tail = &left[39690..];
+            let mean = tail.iter().sum::<f32>() / tail.len() as f32;
+            assert!(
+                (mean - level).abs() < 1.0e-4,
+                "Sensitivity is not audio gain"
+            );
+            (tail.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / tail.len() as f32).sqrt()
+        };
+        let soft = gain(0.03, 50.0, 100.0);
+        let hard = gain(0.20, 50.0, 100.0);
+        assert!(
+            hard > soft * 4.0,
+            "hard picking must open the filter: {soft} -> {hard}"
+        );
+        assert!(gain(0.10, 80.0, 100.0) > gain(0.10, 10.0, 100.0) * 4.0);
+        assert!(gain(0.20, 50.0, 100.0) > gain(0.20, 50.0, 40.0) * 4.0);
+        assert!(
+            gain(0.20, 50.0, 0.0) > hard,
+            "Off must remove the closed filter"
+        );
+    }
+
+    #[test]
+    fn wah_sweep_reserves_pronounced_movement_for_the_upper_quarter() {
+        // Above the entire sweep range, probe gain rises monotonically with
+        // cutoff. A strong DC pedestal fixes the envelope so this measures
+        // Sweep's audible effect, independently of picking and resonance peaks.
+        let gain = |sweep: f32| {
+            let mut h = Harness::new(44100.0, 0.0, 100.0, &[]);
+            h.wah = (50.0, sweep);
+            let mut left: Vec<f32> = (0..44100)
+                .map(|n| {
+                    0.20 + 0.001 * (2.0 * core::f32::consts::PI * 8000.0 * n as f32 / 44100.0).sin()
+                })
+                .collect();
+            let mut right = vec![0.0; left.len()];
+            h.process(None, &mut left, &mut right, &[128], (0.0, 20000.0, 100.0));
+            let tail = &left[35280..];
+            let mean = tail.iter().map(|x| *x as f64).sum::<f64>() / tail.len() as f64;
+            assert!((mean - 0.20).abs() < 1.0e-4);
+            let power =
+                tail.iter().map(|x| (*x as f64 - mean).powi(2)).sum::<f64>() / tail.len() as f64;
+            (2.0 * power).sqrt() / 0.001
+        };
+        let response = [25.0, 50.0, 75.0, 87.5, 100.0].map(gain);
+        assert!(response.windows(2).all(|pair| pair[1] > pair[0]));
+        let lower_quarter = response[1] / response[0];
+        let middle_quarter = response[2] / response[1];
+        let upper_quarter = response[4] / response[2];
+        assert!(
+            upper_quarter > 4.0 && upper_quarter > middle_quarter * 1.3,
+            "75–100 must retain substantial travel, not flatten out: {response:?}"
+        );
+        assert!(middle_quarter > lower_quarter);
+    }
+
+    #[test]
+    fn wah_links_right_hand_attacks_and_does_not_cancel_antiphase_inputs() {
+        let render = |right_level: f32, antiphase: bool| {
+            let mut h = Harness::new(48000.0, 0.0, 100.0, &[]);
+            h.wah = (75.0, 100.0);
+            let mut left: Vec<f32> = (0..24000)
+                .map(|n| 0.01 * (2.0 * core::f32::consts::PI * 6000.0 * n as f32 / 48000.0).sin())
+                .collect();
+            let mut right = if antiphase {
+                left.iter().map(|x| -x).collect()
+            } else {
+                vec![right_level; left.len()]
+            };
+            h.process(None, &mut left, &mut right, &[96], (0.0, 20000.0, 100.0));
+            (left, right)
+        };
+        let (quiet, silent) = render(0.0, false);
+        let (linked, _) = render(0.5, false);
+        assert!(silent.iter().all(|&x| x == 0.0));
+        let power = |x: &[f32]| x[12000..].iter().map(|v| v * v).sum::<f32>();
+        assert!(
+            power(&linked) > power(&quiet) * 16.0,
+            "right channel must open left filter"
+        );
+        let (anti_l, anti_r) = render(0.0, true);
+        assert_eq!(
+            anti_l, quiet,
+            "opposite polarities must not cancel the envelope"
+        );
+        for (l, r) in anti_l.iter().zip(anti_r) {
+            assert_eq!(*l, -r);
+        }
+    }
+
+    #[test]
+    fn wah_automation_is_block_independent_and_returns_to_exact_bypass() {
+        let input = Lcg(93).signal(24000);
+        let render = |blocks: &[usize]| {
+            let mut h = Harness::new(44100.0, 0.0, 100.0, &[]);
+            let mut left = input.clone();
+            let mut right: Vec<f32> = input.iter().map(|x| x * -0.37).collect();
+            for (range, wah) in [
+                (0..8000, (90.0, 100.0)),
+                (8000..16000, (10.0, 2.0)),
+                (16000..24000, (50.0, 0.0)),
+            ] {
+                h.wah = wah;
+                h.process(
+                    None,
+                    &mut left[range.clone()],
+                    &mut right[range],
+                    blocks,
+                    (0.0, 20000.0, 100.0),
+                );
+            }
+            assert!(
+                left.iter()
+                    .chain(&right)
+                    .all(|x| x.is_finite() && x.abs() < 5.0)
+            );
+            (left, right)
+        };
+        assert_eq!(render(&[1]), render(&[512, 32, 127]));
+        let (active, _) = render(&[128]);
+        let mut h = Harness::new(44100.0, 0.0, 100.0, &[]);
+        let mut bypass = input.clone();
+        let mut right = input.clone();
+        h.process(None, &mut bypass, &mut right, &[128], (0.0, 20000.0, 100.0));
+        assert_eq!(&active[23000..], &bypass[23000..]);
+        assert_ne!(&active[4000..8000], &bypass[4000..8000]);
     }
 
     #[test]

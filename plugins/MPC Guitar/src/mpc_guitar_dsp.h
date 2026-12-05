@@ -43,11 +43,14 @@ int32_t mpc_guitar_ir_prepare(MpcGuitarIr* out, float* storage, int32_t storageF
 // Lifecycle and audio. `workspace` must hold mpc_guitar_dsp_workspace_floats()
 // for the longest IR that will be passed to process().
 void mpc_guitar_dsp_prepare(MpcGuitarDsp*, float sampleRate, float* workspace,
-                            int32_t workspaceFloats, float gainDb, float mixPercent);
-void mpc_guitar_dsp_reset(MpcGuitarDsp*, float gainDb, float mixPercent);
+                            int32_t workspaceFloats, float gainDb, float mixPercent,
+                            float wahSensitivity, float wahSweep);
+void mpc_guitar_dsp_reset(MpcGuitarDsp*, float gainDb, float mixPercent,
+                          float wahSensitivity, float wahSweep);
 // `ir` null = "Direct" (no convolution). Changing `ir` crossfades (~12 ms).
 void mpc_guitar_dsp_process(MpcGuitarDsp*, const MpcGuitarIr* ir,
                             const float* const* inputs, float* const* outputs,
                             int numInputs, int numOutputs, int frames,
-                            float gainDb, float toneHz, float mixPercent);
+                            float gainDb, float toneHz, float mixPercent,
+                            float wahSensitivity, float wahSweep);
 }

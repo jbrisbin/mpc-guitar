@@ -27,6 +27,7 @@ GetParameter = ct.CFUNCTYPE(ct.c_float, EffectPtr, ct.c_int32)
 AEffect._fields_ = [
     ("magic", ct.c_int32), ("dispatcher", Dispatcher), ("process", ct.c_void_p),
     ("setParameter", SetParameter), ("getParameter", GetParameter),
+    ("numPrograms", ct.c_int32), ("numParams", ct.c_int32),
 ]
 
 
@@ -48,6 +49,14 @@ class PluginDisplayTest(unittest.TestCase):
 
         dispatch(effect, 0, 0, 0, None, 0)  # effOpen
         try:
+            self.assertEqual(effect.contents.numParams, 6)
+            self.assertEqual(text(8, 4), "Sensitivity")
+            self.assertEqual(text(8, 5), "Sweep")
+            self.assertEqual(text(7, 4), "50")
+            self.assertEqual(text(7, 5), "Off")
+            for value, expected in [(0.000001, "<1"), (0.004, "<1"), (0.5, "50"), (1, "100"), (0, "Off")]:
+                effect.contents.setParameter(effect, 5, value)
+                self.assertEqual(text(7, 5), expected)
             for normalised, expected in [(0, "0"), (.25, "25"), (.5, "50"),
                                          (.75, "75"), (1, "100"),
                                          (.504, "50"), (.506, "51")]:
@@ -62,16 +71,42 @@ class PluginDisplayTest(unittest.TestCase):
             effect.contents.setParameter(effect, 3, 0.0)
             self.assertEqual(text(7, 3), "Direct")  # Index 0 is always the no-IR choice.
             for program, expected in [(0, "100"), (1, "61"), (2, "39")]:
+                effect.contents.setParameter(effect, 4, 0.9)
+                effect.contents.setParameter(effect, 5, 0.8)
                 dispatch(effect, 2, 0, program, None, 0)  # effSetProgram
                 self.assertEqual(text(7, 1), expected)
+                self.assertEqual(text(7, 4), "50")
+                self.assertEqual(text(7, 5), "Off")
+
+            # New state preserves both wah values rather than restoring defaults.
+            effect.contents.setParameter(effect, 4, 0.73)
+            effect.contents.setParameter(effect, 5, 0.42)
+            data = ct.c_void_p()
+            size = dispatch(effect, 23, 0, 0, ct.byref(data), 0)
+            saved = ct.create_string_buffer(ct.string_at(data, size))
+            dispatch(effect, 2, 0, 0, None, 0)
+            self.assertEqual(dispatch(effect, 24, 0, size, saved, 0), 1)
+            self.assertAlmostEqual(effect.contents.getParameter(effect, 4), 0.73)
+            self.assertAlmostEqual(effect.contents.getParameter(effect, 5), 0.42)
 
             # A legacy saved Tone=800 Hz must still select the same cutoff,
-            # not be interpreted as 800 points on the new display scale.
+            # not be interpreted as 800 points on the new display scale. Load
+            # into an active wah: missing parameters must become safely Off.
             legacy = struct.pack("<4sIIB4sfI", b"MPCP", 1, 1, 4, b"tone", 800.0, 0)
             buffer = ct.create_string_buffer(legacy)
             self.assertEqual(dispatch(effect, 24, 0, len(legacy), buffer, 0), 1)
             self.assertEqual(text(7, 1), "39")
             self.assertAlmostEqual(effect.contents.getParameter(effect, 1), 0.3924720619, places=6)
+            self.assertEqual(text(7, 4), "50")
+            self.assertEqual(text(7, 5), "Off")
+
+            # Legacy v2 chunks include normalised values but no wah controls.
+            effect.contents.setParameter(effect, 4, 0.1)
+            effect.contents.setParameter(effect, 5, 1.0)
+            legacy = struct.pack("<4sIIB4sffI", b"MPCP", 2, 1, 4, b"tone", 800.0, 0.3924720619, 0)
+            buffer = ct.create_string_buffer(legacy)
+            self.assertEqual(dispatch(effect, 24, 0, len(legacy), buffer, 0), 1)
+            self.assertEqual((text(7, 4), text(7, 5)), ("50", "Off"))
         finally:
             dispatch(effect, 1, 0, 0, None, 0)  # effClose
 

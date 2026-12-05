@@ -4,9 +4,10 @@ An open-source insert effect plugin for Akai MPC standalone hardware.
 The DSP is written in Rust, with a thin C++ shell retaining the official SDK's
 parameters, presets, plugin loading, and saved-state support.
 
-It is an impulse-response (IR) convolver for guitar cabinets. On the wet path,
-stereo input is convolved with the selected IR, then goes through gain and a
-one-pole low-pass tone control, then blends with the dry input. It loads at
+It is an impulse-response (IR) convolver for guitar cabinets with an optional
+two-control Touch Wah. On the wet path, stereo input passes through the wah,
+then the selected IR, gain and a one-pole low-pass tone control, then blends
+with the original dry input. It loads with **Sweep Off** at
 **100% Mix** with the first embedded IR selected. Convolution adds **no
 latency**. No distortion or amp model is implemented yet; put an amp or
 drive before it.
@@ -39,7 +40,7 @@ plugin folder.
 
 ## Controls and presets
 
-The MPC touchscreen has one **MAIN** page; Gain, Tone, Mix, and Cab form a
+The original **MAIN** page is unchanged; Gain, Tone, Mix, and Cab form a
 single Q-Link row group (Q-Links 13–16 in Screen mode, 1–4 in Program mode).
 Its custom pedal skin uses an ivory background, burgundy accents, and four
 staggered rotary controls. Mix is a knob, not a fader. **Cab** is a knob too:
@@ -54,13 +55,54 @@ large knob editor, not a list.
 | Tone | 0–100 | 100 | Wet-path low-pass cutoff; 0 = 100 Hz, 100 = 20 kHz, limited below Nyquist |
 | Mix | 0–100% | 100% | Dry/wet blend; 0% passes the input unchanged |
 | Cab | Direct, factory IRs, then your IRs | first IR | Impulse response; Direct = no convolution. Changes crossfade over ~12 ms |
+| Sensitivity | 0–100 | 50 | WAH page: how easily the input opens the filter; does not boost audio gain |
+| Sweep | Off (0)–100 | Off | WAH page: upward filter movement; zero bypasses the wah |
+
+### Touch Wah
+
+Open **WAH** on the second function key. Turn Sweep to 75, play softly and
+then dig in, and adjust Sensitivity until harder notes open the filter more.
+For bass, explore Sweep 75–100 for more pronounced movement. Turn it fully down for the original
+cabinet-only sound. Mix on MAIN blends the untouched dry input with the whole
+wah/cabinet path. Cab **Direct** still permits wah without convolution.
+
+The WAH page uses the existing screw-corner faceplate and two pedal knobs,
+mapped to Screen mode Q-Links 13–14. MAIN and Program mode Q-Links retain
+their existing assignments. Drag, double-tap, Enter and focus behavior reuse
+the same knob components as MAIN. A tiny nonzero Sweep displays **<1**, never
+Off. No transport, MIDI or sequencer playback is needed.
+
+A shared stereo-linked input envelope drives two independent resonant
+low-pass filters, so stereo or opposite-polarity material does not cancel
+the detector or mix channels together. The fixed voicing is 350 Hz–3 kHz,
+Q 2.5, with 3 ms attack and 120 ms release. Sensitivity changes detector gain
+from −6 to +42 dB. Sweep uses a squared response, reserving more travel for
+75–100 while keeping lower settings restrained, and blends the stage in over its first five points;
+changes are smoothed with a 5 ms time constant. The cutoff mapping is
+precomputed outside processing; there are no per-sample transcendental calls.
+There is no extra latency, compressor or limiter. Resonance can raise peaks:
+leave headroom and evaluate the voicing and CPU use on your MPC.
+
+Version 1.3.2 replaces 1.3.1's early-opening Sweep curve. With a fully driven
+envelope, Sweep 75 now reaches about 1.17 kHz instead of 2.62 kHz; Sweep 100
+still reaches 3 kHz. The final quarter covers 43.75% of logarithmic filter
+travel instead of 6.25%. This is a control taper change, not an audio
+compressor: lower active settings sound darker and existing projects may need
+a higher Sweep setting. Sensitivity, resonance, maximum effect, Sweep Off
+and the MAIN layout are unchanged from 1.3.1.
+
+The new parameters are appended at indices 4 and 5. Old projects and all
+three built-in programs load with the wah off; new state saves both controls.
+The tests check the signal response, stereo handling, automation across
+block sizes, bypass, presets and legacy saved state. Hardware touch behavior
+and subjective guitar voicing still require on-device listening.
 
 Tone displays its logarithmic knob position multiplied by 100, rounded to the
 nearest integer. The midpoint (50) is about 1.41 kHz; only the display changes,
 not the internal 100–20,000 Hz range, DSP, automation mapping, or saved state.
 
 Programs: **Clean** (Tone 100), **Warm** (Tone 61 / 2,500 Hz), and **Dark**
-(Tone 39 / 800 Hz), all fully wet with the first IR at 0 dB gain. Positive
+(Tone 39 / 800 Hz), all fully wet with the first IR at 0 dB gain and Sweep Off. Positive
 Gain can clip on loud inputs; this starter has no output limiter. DSP is
 lightweight, but actual MPC CPU use and latency must be checked on hardware.
 
@@ -107,7 +149,8 @@ reselected if the host also matches manufacturer information.
 Also compatible with **MPC Sample Knob FX** (firmware **1.4.0+**): enable
 MIDI Config → Dev Enhancements (Beta) → Custom Plug-In Support, then install
 through the microSD card in SD Card Access mode. Knobs 1–3 are **Gain**, **Tone**,
-and **Mix**; SHIFT + knob 1 is **Cab**. The Sample has no plugin edit screen.
+and **Mix**; SHIFT + knobs 1–3 are **Cab**, **Sens** (Sensitivity), and **Sweep**.
+The Sample has no plugin edit screen, but all six parameters are on its knobs.
 
 ## Project layout
 
@@ -194,7 +237,9 @@ Full credits, original file names, and licence text: `irs/CREDITS.md` and
 ### Code
 
 Derived from the official inMusic MPC Plugin SDK effect template and framework.
-The Rust filter and smoothing code are ported from that MIT-licensed template.
+The Rust tone filter and smoothing code are ported from that MIT-licensed template.
+Touch Wah's TPT state-variable filter equations are ported from the SDK's
+MIT-licensed `framework/dsp/svf.h` (Cytomic / Andy Simper).
 No Steinberg SDK or proprietary MPC firmware code is included.
 
 MIT License

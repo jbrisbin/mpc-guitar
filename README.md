@@ -5,8 +5,10 @@ Akai MPC standalone hardware. A thin C++ shell uses the official
 [inMusic MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk),
 not a desktop VST SDK or a firmware modification.
 
-The effect is a zero-latency impulse-response (cabinet) convolver: stereo
-input → convolution with the selected IR → gain → low-pass tone → dry/wet mix.
+The effect is a zero-latency impulse-response (cabinet) convolver with an
+optional two-knob Touch Wah: stereo input → touch wah → convolution with the
+selected IR → gain → low-pass tone → dry/wet mix. Sweep defaults to Off;
+Sensitivity and Sweep live on a separate WAH page, leaving MAIN unchanged.
 IRs are WAV files in [`plugins/MPC Guitar/irs/`](plugins/MPC%20Guitar/irs/README.md),
 embedded into the plugin at build time. There is no distortion or amp model yet.
 
@@ -84,7 +86,7 @@ python3 vendor/mpc-plugin-builder-sdk/tools/package.py "plugins/MPC Guitar"
 
 For the native library paths, replace `.so` with `.dylib` on macOS; on Windows,
 use `host_sim.exe` and `.dll`. The zip is written to
-`plugins/MPC Guitar/dist/mpc-guitar-1.2.0-mpc.zip`.
+`plugins/MPC Guitar/dist/mpc-guitar-1.3.2-mpc.zip`.
 
 The host simulator checks MPC-style loading, parameter automation, varying
 block sizes, in-place audio, state round-trips, and finite output. It is not an

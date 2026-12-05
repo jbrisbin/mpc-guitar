@@ -2,7 +2,7 @@
 //
 // SDK shell: parameters, presets, host state, IR housekeeping, and the VST2
 // entry point. Audio processing lives in dsp/src/lib.rs:
-//   IR convolution -> gain -> low-pass tone -> dry/wet.
+//   Touch wah -> IR convolution -> gain -> low-pass tone -> dry/wet.
 // This file owns all memory: it decodes the factory IRs embedded from
 // irs/*.wav and the user's IRs from Content/IRs/ in the installed plugin
 // folder, resamples and prepares them for the host rate (via Rust), and hands
@@ -51,6 +51,8 @@ enum ParamIndex
     kTone,       // Hz (lowpass cutoff)
     kMix,        // % wet
     kIr,         // choice: 0 = Direct, then factory irs/*.wav, then Content/IRs/*.wav
+    kWahSensitivity, // 0..100: detector sensitivity, not audio gain
+    kWahSweep,       // 0..100: cutoff movement; zero bypasses the wah
     kNumParams
 };
 
@@ -219,11 +221,13 @@ public:
         }
         const float defaultIr = sources_.empty() ? 0.0f : 1.0f;
         addParam(mpc::choiceParam("ir", "Cab", irNames, (int)defaultIr));
+        addParam(mpc::floatParam("wah_sens", "Sensitivity", 0.0f, 100.0f, 50.0f, "", 0));
+        addParam(mpc::floatParam("wah_sweep", "Sweep", 0.0f, 100.0f, 0.0f, "", 0));
 
         // Optional built-in presets (plain values, in parameter order).
-        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr});
-        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr});
-        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr});
+        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f});
+        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f});
+        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f});
 
         // The convolution rings on after the input stops (assume up to 96 kHz).
         info_.tailSamples = std::max(1, (int)std::ceil(longestSeconds * 96000.0));
@@ -231,6 +235,12 @@ public:
 
     bool formatValue(int index, float plainValue, std::string& out) override
     {
+        if (index == kWahSweep)
+        {
+            // Only exact zero is Off. Even a tiny nonzero value remains visible.
+            out = plainValue == 0.0f ? "Off" : plainValue < 1.0f ? "<1" : std::to_string((int)std::lround(plainValue));
+            return true;
+        }
         if (index != kTone) return false;
         // Scale the existing logarithmic knob position, not the frequency.
         // Keep Hz internally so DSP, presets, and saved projects are unchanged.
@@ -245,13 +255,14 @@ public:
         (void)maxBlockSize;
         if (sampleRate != preparedRate_) prepareIrs(sampleRate);
         mpc_guitar_dsp_prepare(&dsp_, (float)sampleRate, workspace_.data(),
-                               (int32_t)workspace_.size(), get(kGain), get(kMix));
+                               (int32_t)workspace_.size(), get(kGain), get(kMix),
+                               get(kWahSensitivity), get(kWahSweep));
     }
 
     // Called on resume and after a preset/state load: clear all memory.
     void reset() override
     {
-        mpc_guitar_dsp_reset(&dsp_, get(kGain), get(kMix));
+        mpc_guitar_dsp_reset(&dsp_, get(kGain), get(kMix), get(kWahSensitivity), get(kWahSweep));
     }
 
     // The audio callback. Inputs and outputs may point to the same memory.
@@ -263,7 +274,7 @@ public:
         const MpcGuitarIr* ir = (choice >= 1 && choice <= (int)irs_.size()) ? &irs_[(size_t)choice - 1] : nullptr;
         mpc_guitar_dsp_process(&dsp_, ir, ctx.inputs, ctx.outputs,
                               ctx.numInputs, ctx.numOutputs, ctx.numFrames,
-                              get(kGain), get(kTone), get(kMix));
+                              get(kGain), get(kTone), get(kMix), get(kWahSensitivity), get(kWahSweep));
     }
 
     // HOW TO: react instantly to a parameter change (e.g. recompute coefficients).
@@ -332,7 +343,7 @@ private:
         info.name         = "MPC Guitar";
         info.vendor       = "MPC Guitar Project";   // must match plugin.json "manufacturer"
         info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
-        info.version      = 1200;           // 1.2.0.0
+        info.version      = 1320;           // 1.3.2.0
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -350,5 +361,29 @@ private:
     MpcGuitarDsp dsp_{};
 };
 
-// This macro creates the exported VSTPluginMain entry point. Keep it last.
-MPC_PLUGIN_ENTRY(MPCGuitar)
+// The pinned SDK leaves absent chunk parameters at their current values and
+// has no pre-load hook. Seed the new defaults before it applies the chunk,
+// so loading an old project into an already-active wah cannot leave it on.
+static VstIntPtr guitarDispatcher(AEffect* effect, VstInt32 opcode, VstInt32 index,
+                                  VstIntPtr value, void* ptr, float opt)
+{
+    if (opcode == effSetChunk && ptr != nullptr && value >= 12 && std::memcmp(ptr, "MPCP", 4) == 0)
+    {
+        auto* plugin = static_cast<MPCGuitar*>(effect->object);
+        plugin->set(kWahSensitivity, 50.0f);
+        plugin->set(kWahSweep, 0.0f);
+    }
+    return mpc::detail::dispatcher(effect, opcode, index, value, ptr, opt);
+}
+
+extern "C" MPC_EXPORT AEffect* VSTPluginMain(audioMasterCallback host)
+{
+    if (host != nullptr && host(nullptr, audioMasterVersion, 0, 0, nullptr, 0.0f) == 0) return nullptr;
+    AEffect* effect = mpc::detail::createEffect(new MPCGuitar(), host);
+    if (effect != nullptr) effect->dispatcher = &guitarDispatcher;
+    return effect;
+}
+
+#if defined(__APPLE__)
+extern "C" MPC_EXPORT AEffect* main_macho(audioMasterCallback host) { return VSTPluginMain(host); }
+#endif
