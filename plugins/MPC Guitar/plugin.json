@@ -1,7 +1,7 @@
 {
   "name": "MPC Guitar",
   "manufacturer": "MPC Guitar Project",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "format": "vst2",
   "kind": "effect",
   "uid": "JGZ1",
@@ -21,7 +21,7 @@
   ],
   "file32": "VST/mpc-guitar-arm32.so",
   "file64": "VST/mpc-guitar-arm64.so",
-  "description": "A stereo guitar cabinet convolver with a two-control touch-sensitive wah, wet gain, tone, and dry/wet mix.",
+  "description": "A stereo guitar cabinet convolver with Touch Wah, free or playhead-synced tremolo, wet gain, tone, and dry/wet mix.",
   "author": "MPC Guitar contributors",
   "url": "",
   "license": "MIT"

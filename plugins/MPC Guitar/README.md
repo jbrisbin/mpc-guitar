@@ -5,9 +5,10 @@ The DSP is written in Rust, with a thin C++ shell retaining the official SDK's
 parameters, presets, plugin loading, and saved-state support.
 
 It is an impulse-response (IR) convolver for guitar cabinets with an optional
-two-control Touch Wah. On the wet path, stereo input passes through the wah,
-then the selected IR, gain and a one-pole low-pass tone control, then blends
-with the original dry input. It loads with **Sweep Off** at
+two-control Touch Wah and free/playhead-synced tremolo. On the wet path, stereo
+input passes through the wah, then the selected IR, gain, a one-pole low-pass
+tone control and tremolo, then blends with the original dry input. It loads
+with **Sweep Off** and **Depth Off** at
 **100% Mix** with the first embedded IR selected. Convolution adds **no
 latency**. No distortion or amp model is implemented yet; put an amp or
 drive before it.
@@ -57,6 +58,61 @@ large knob editor, not a list.
 | Cab | Direct, factory IRs, then your IRs | first IR | Impulse response; Direct = no convolution. Changes crossfade over ~12 ms |
 | Sensitivity | 0–100 | 50 | WAH page: how easily the input opens the filter; does not boost audio gain |
 | Sweep | Off (0)–100 | Off | WAH page: upward filter movement; zero bypasses the wah |
+| Rate | 0.25–16 Hz speeds, then 1/1–1/32 Sync divisions | 2 Hz | TREM page: free speed or playhead-locked note length |
+| Depth | Off (0)–100 | Off | TREM page: stereo-linked volume pulse on the wet path |
+
+### Tremolo (1.4.0)
+
+Open **TREM** on the third function key. Its two knobs use Screen mode Q-Links
+13–14: **Rate** and **Depth**. MAIN, WAH, Program mode Q-Links and all six
+MPC Sample assignments are unchanged. Rate is one stepped selector, not two
+knobs or a hidden sync switch:
+
+- **Free:** 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12 and 16 Hz. These keep
+  running regardless of playback, tempo, or playhead movement.
+- **Beat sync:** 1/1, 1/2, 1/4, 1/8, 1/8T, 1/16, 1/16T and 1/32, labeled
+  **Sync** in the value. T means triplet. A 1/4 cycle lasts one quarter note;
+  1/1 is four quarter notes, independent of time signature (not always a bar).
+
+Turn Depth up to pulse both stereo channels together without panning or
+crossfeed. The sine-shaped gain moves from unity toward `1 - Depth/100`,
+never boosts the signal, and reaches its brightest phase at each cycle's
+song-position boundary. A 2 ms gain smoother softens automation, sync mode
+changes and playhead jumps; it slightly rounds/phase-lags the pulse, so full
+Depth approaches rather than holds mathematical silence. Depth zero returns
+to exact bypass after a short fade. Mix on MAIN blends the original, unmodulated
+dry signal with the entire wet path; Cab Direct still permits wah and tremolo.
+
+Sync reads valid quarter-note position and tempo on **every audio block**,
+then advances per sample. It follows reported starts, backward wraps, seeks
+and tempo changes, rather than just matching BPM on an independent clock.
+When stopped, missing transport/tempo/position or invalid timing data cause
+sync to fade to bypass, keeping live monitoring audible. Playback resuming
+relocks to the reported position; use an Hz speed to pulse while stopped.
+
+Rate and Depth are appended at indices 6–7 (`trem_rate`, `trem_depth`). Older
+projects, including Touch Wah 1.3.2 state loaded into an active tremolo, and
+all built-in programs default Depth to Off. New state saves both controls.
+The MPC Sample's six permanent knob assignments are already occupied: it
+runs the effect, but **cannot edit tremolo**, which remains Off in factory programs.
+
+**Verification and hardware gaps:** controlled native VST-host tests compare
+audio with an independent per-sample cosine reference for all eight beat
+divisions, nonzero and negative starting positions, tempo changes, backward
+wraps, forward seeks, stop/resume and absent/invalid transport. They also check
+free-running independence from transport and block size, stereo polarity,
+Depth Off, dry/wet behavior, saved state and legacy loading. This verifies
+responses to supplied transport data, not what real MPC firmware supplies.
+Ordinary sequence loop PPQ behavior, seeks/continue timing, different insert
+locations, within-block wraps/tempo changes, touch focus/drag/edit overlays,
+CPU and listening remain unverified on hardware. If an event occurs inside
+a block, the plugin cannot know before the host reports it; it corrects on
+the next block carrying the changed position. No loop flags are assumed.
+
+On the MPC, test a two-bar loop at 1/4 Sync and a triplet division, change
+tempo, stop/continue, play from start, and locate to a non-beat position.
+Repeat in track and program inserts, compare against a metronome, save/reload,
+and check that Hz mode keeps pulsing while stopped. Start at low volume.
 
 ### Touch Wah
 
@@ -150,7 +206,8 @@ Also compatible with **MPC Sample Knob FX** (firmware **1.4.0+**): enable
 MIDI Config → Dev Enhancements (Beta) → Custom Plug-In Support, then install
 through the microSD card in SD Card Access mode. Knobs 1–3 are **Gain**, **Tone**,
 and **Mix**; SHIFT + knobs 1–3 are **Cab**, **Sens** (Sensitivity), and **Sweep**.
-The Sample has no plugin edit screen, but all six parameters are on its knobs.
+The Sample has no plugin edit screen; these six parameters are on its knobs.
+The added tremolo controls are not accessible there and default Off.
 
 ## Project layout
 

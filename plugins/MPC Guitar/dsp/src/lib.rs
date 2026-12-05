@@ -1,5 +1,5 @@
 //! MPC Guitar audio processing:
-//! touch wah -> impulse-response convolution -> wet gain -> low-pass -> dry/wet mix.
+//! touch wah -> impulse-response convolution -> wet gain -> low-pass -> tremolo -> dry/wet mix.
 //!
 //! The convolver is zero-latency and uniformly partitioned:
 //! * the first `PARTITION` taps of the IR run as a direct-form FIR every sample;
@@ -207,6 +207,8 @@ pub struct MpcGuitarDsp {
     gain: f32,
     mix: f32,
     wah: TouchWah,
+    trem_phase: f64,
+    trem_gain: f64,
 
     /// Sample index within the current partition; also the history write index.
     position: usize,
@@ -651,6 +653,8 @@ pub unsafe extern "C" fn mpc_guitar_dsp_reset(
     state.gain = db_to_gain(gain_db);
     state.mix = mix_percent * 0.01;
     state.wah.reset(wah_sensitivity, wah_sweep);
+    state.trem_phase = 0.0;
+    state.trem_gain = 1.0;
 }
 
 /// Process planar audio, including input/output buffers that alias in place.
@@ -666,6 +670,8 @@ pub unsafe extern "C" fn mpc_guitar_dsp_reset(
 /// must contain `num_inputs` entries, each null or readable for `frames` samples.
 /// Channels must be disjoint except for corresponding input/output aliasing.
 /// Counts must be nonnegative; parameters must be finite and in manifest range.
+/// `trem_hz` is nonnegative; `trem_phase` is negative for free running or a
+/// host-derived phase in [0, 1) at the first sample of this block.
 /// The SDK shell guarantees these contracts. No slices are formed over audio
 /// buffers: simultaneous Rust input/output references would forbid in-place use.
 #[unsafe(no_mangle)]
@@ -682,6 +688,9 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     mix_percent: f32,
     wah_sensitivity: f32,
     wah_sweep: f32,
+    trem_hz: f64,
+    trem_depth: f32,
+    trem_phase: f64,
 ) {
     let state = unsafe { &mut *state };
     let requested = if ir.is_null() {
@@ -705,6 +714,22 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     };
     let coefficient =
         1.0 - unsafe { expf(-2.0 * core::f32::consts::PI * cutoff / state.sample_rate) };
+    // Rotate a unit oscillator: only four trig calls per block, none per sample.
+    // Reconstruct from phase each block to avoid long-term recurrence drift.
+    if trem_phase >= 0.0 {
+        state.trem_phase = trem_phase;
+    }
+    let step = trem_hz / state.sample_rate as f64;
+    let angle = core::f64::consts::TAU * state.trem_phase;
+    let (mut oscillator_cos, mut oscillator_sin) = unsafe { (cos(angle), sin(angle)) };
+    let (step_cos, step_sin) = unsafe {
+        (
+            cos(core::f64::consts::TAU * step),
+            sin(core::f64::consts::TAU * step),
+        )
+    };
+    // 2 ms gain smoothing softens depth/rate changes and playhead discontinuities.
+    let trem_smoothing = 1.0 - unsafe { expf(-1.0 / (0.002 * state.sample_rate)) } as f64;
 
     let mut input_channels = [core::ptr::null::<f32>(); 2];
     if !inputs.is_null() {
@@ -730,16 +755,25 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
 
         let wah = state.wah.process(dry, target_sensitivity, target_sweep);
         let convolved = state.convolve(wah, &requested);
+        let target_trem = 1.0 - trem_depth as f64 * 0.005 * (1.0 - oscillator_cos);
+        state.trem_gain += trem_smoothing * (target_trem - state.trem_gain);
+        if trem_depth == 0.0 && (1.0 - state.trem_gain).abs() < 1e-7 {
+            state.trem_gain = 1.0; // Exact bypass after the fade, not a residual attenuation.
+        }
+        let next_cos = oscillator_cos * step_cos - oscillator_sin * step_sin;
+        oscillator_sin = oscillator_sin * step_cos + oscillator_cos * step_sin;
+        oscillator_cos = next_cos;
         for channel in 0..channels {
             let wet = convolved[channel] * state.gain;
             state.filters[channel] += coefficient * (wet - state.filters[channel]);
-            let wet = state.filters[channel];
+            let wet = state.filters[channel] * state.trem_gain as f32;
             let dry = dry[channel];
             unsafe {
                 *(*outputs.add(channel)).add(frame) = dry + (wet - dry) * state.mix;
             }
         }
     }
+    state.trem_phase = (state.trem_phase + frames.max(0) as f64 * step) % 1.0;
 }
 
 #[cfg(test)]
@@ -840,6 +874,9 @@ mod tests {
                         params.2,
                         self.wah.0,
                         self.wah.1,
+                        2.0,
+                        0.0,
+                        -1.0,
                     );
                 }
                 start += n;

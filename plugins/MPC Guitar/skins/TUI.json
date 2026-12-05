@@ -1196,6 +1196,190 @@
                     ]
                 },
                 "qlinkBoundsData": ["344 204 592 318"]
+            },
+            {
+                "version": 1,
+                "tabName": "TREM",
+                "fnKeyIndex": 2,
+                "fnKeySubIndex": 0,
+                "componentDefinition": {
+                    "version": 2,
+                    "actions": [],
+                    "backgroundData": {
+                        "version": 1,
+                        "focussed": { "version": 1, "colour": "ffede1c9", "image": "background.png" },
+                        "unfocussed": { "version": 1, "colour": "ffede1c9", "image": "background.png" }
+                    },
+                    "ignoreMousePresses": false,
+                    "disableCoarseDataWheel": false,
+                    "componentsData": [
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1, "name": "title", "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0 },
+                                        "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"
+                                    },
+                                    "type": "Text", "handleName": "Data", "text": "STEREO TREMOLO"
+                                }
+                            },
+                            "handle remapping": { "version": 1, "map": [] },
+                            "bounds": {
+                                "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "92 62 760 72"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1, "name": "subtitle", "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 18.0 },
+                                        "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"
+                                    },
+                                    "type": "Text", "handleName": "Data", "text": "FREE TO PULSE. LOCK TO THE BEAT."
+                                }
+                            },
+                            "handle remapping": { "version": 1, "map": [] },
+                            "bounds": {
+                                "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 650 28"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1, "name": "brand", "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0 },
+                                        "colour": "ff801e35", "justification": "right verticallyCentred", "case": "Original"
+                                    },
+                                    "type": "Text", "handleName": "Data", "text": "MPC GUITAR"
+                                }
+                            },
+                            "handle remapping": { "version": 1, "map": [] },
+                            "bounds": {
+                                "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "890 84 290 36"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1, "name": "Rate", "type": "pedalUni",
+                                "data": { "version": 1, "handleName": "Data" }
+                            },
+                            "handle remapping": { "version": 1, "map": [{ "key": "Data", "value": "Parameter 6" }] },
+                            "bounds": {
+                                "version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "360 220 240 286"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1, "name": "Depth", "type": "pedalUni",
+                                "data": { "version": 1, "handleName": "Data" }
+                            },
+                            "handle remapping": { "version": 1, "map": [{ "key": "Data", "value": "Parameter 7" }] },
+                            "bounds": {
+                                "version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "680 220 240 286"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1, "name": "Rate hint", "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
+                                        "colour": "ff665d50", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
+                                    },
+                                    "type": "Text", "handleName": "Data", "text": "HZ = FREE / SYNC = BEAT"
+                                }
+                            },
+                            "handle remapping": { "version": 1, "map": [] },
+                            "bounds": {
+                                "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "372 486 216 24"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1, "name": "Depth hint", "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
+                                        "colour": "ff665d50", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
+                                    },
+                                    "type": "Text", "handleName": "Data", "text": "0 = OFF / 100 = FULL PULSE"
+                                }
+                            },
+                            "handle remapping": { "version": 1, "map": [] },
+                            "bounds": {
+                                "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "692 486 216 24"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1, "name": "sync hint", "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
+                                        "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"
+                                    },
+                                    "type": "Text", "handleName": "Data", "text": "SYNC PULSES DURING PLAYBACK / MIX ON MAIN"
+                                }
+                            },
+                            "handle remapping": { "version": 1, "map": [] },
+                            "bounds": {
+                                "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 562 650 28"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1, "name": "edit hint", "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
+                                        "colour": "ff665d50", "justification": "right verticallyCentred", "case": "Original"
+                                    },
+                                    "type": "Text", "handleName": "Data", "text": "DOUBLE-TAP TO EDIT"
+                                }
+                            },
+                            "handle remapping": { "version": 1, "map": [] },
+                            "bounds": {
+                                "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "800 562 380 28"
+                            }
+                        }
+                    ]
+                },
+                "qlinkBoundsData": ["344 204 592 318"]
             }
         ]
     }

@@ -48,9 +48,12 @@ void mpc_guitar_dsp_prepare(MpcGuitarDsp*, float sampleRate, float* workspace,
 void mpc_guitar_dsp_reset(MpcGuitarDsp*, float gainDb, float mixPercent,
                           float wahSensitivity, float wahSweep);
 // `ir` null = "Direct" (no convolution). Changing `ir` crossfades (~12 ms).
+// Tremolo: Hz speed, depth 0..100, phase <0 for free running or [0,1) for
+// playhead sync at this block's first sample. Depth zero smoothly bypasses.
 void mpc_guitar_dsp_process(MpcGuitarDsp*, const MpcGuitarIr* ir,
                             const float* const* inputs, float* const* outputs,
                             int numInputs, int numOutputs, int frames,
                             float gainDb, float toneHz, float mixPercent,
-                            float wahSensitivity, float wahSweep);
+                            float wahSensitivity, float wahSweep,
+                            double tremHz, float tremDepth, double tremPhase);
 }

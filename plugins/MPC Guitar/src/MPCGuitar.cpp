@@ -2,7 +2,7 @@
 //
 // SDK shell: parameters, presets, host state, IR housekeeping, and the VST2
 // entry point. Audio processing lives in dsp/src/lib.rs:
-//   Touch wah -> IR convolution -> gain -> low-pass tone -> dry/wet.
+//   Touch wah -> IR convolution -> gain -> low-pass tone -> tremolo -> dry/wet.
 // This file owns all memory: it decodes the factory IRs embedded from
 // irs/*.wav and the user's IRs from Content/IRs/ in the installed plugin
 // folder, resamples and prepares them for the host rate (via Rust), and hands
@@ -53,6 +53,8 @@ enum ParamIndex
     kIr,         // choice: 0 = Direct, then factory irs/*.wav, then Content/IRs/*.wav
     kWahSensitivity, // 0..100: detector sensitivity, not audio gain
     kWahSweep,       // 0..100: cutoff movement; zero bypasses the wah
+    kTremRate,       // Hz speeds followed by playhead-locked beat divisions
+    kTremDepth,      // 0..100: zero bypasses tremolo
     kNumParams
 };
 
@@ -223,11 +225,17 @@ public:
         addParam(mpc::choiceParam("ir", "Cab", irNames, (int)defaultIr));
         addParam(mpc::floatParam("wah_sens", "Sensitivity", 0.0f, 100.0f, 50.0f, "", 0));
         addParam(mpc::floatParam("wah_sweep", "Sweep", 0.0f, 100.0f, 0.0f, "", 0));
+        addParam(mpc::choiceParam("trem_rate", "Rate", {
+            "0.25 Hz", "0.5 Hz", "0.75 Hz", "1 Hz", "1.5 Hz", "2 Hz",
+            "3 Hz", "4 Hz", "6 Hz", "8 Hz", "12 Hz", "16 Hz",
+            "1/1 Sync", "1/2 Sync", "1/4 Sync", "1/8 Sync", "1/8T Sync",
+            "1/16 Sync", "1/16T Sync", "1/32 Sync"}, 5));
+        addParam(mpc::floatParam("trem_depth", "Depth", 0.0f, 100.0f, 0.0f, "", 0));
 
         // Optional built-in presets (plain values, in parameter order).
-        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f});
-        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f});
-        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f});
+        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f});
+        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f});
+        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f});
 
         // The convolution rings on after the input stops (assume up to 96 kHz).
         info_.tailSamples = std::max(1, (int)std::ceil(longestSeconds * 96000.0));
@@ -235,7 +243,7 @@ public:
 
     bool formatValue(int index, float plainValue, std::string& out) override
     {
-        if (index == kWahSweep)
+        if (index == kWahSweep || index == kTremDepth)
         {
             // Only exact zero is Off. Even a tiny nonzero value remains visible.
             out = plainValue == 0.0f ? "Off" : plainValue < 1.0f ? "<1" : std::to_string((int)std::lround(plainValue));
@@ -272,9 +280,30 @@ public:
         // planar pointers so the MPC's in-place buffers remain valid.
         const int choice = getInt(kIr);
         const MpcGuitarIr* ir = (choice >= 1 && choice <= (int)irs_.size()) ? &irs_[(size_t)choice - 1] : nullptr;
+        const int rate = getInt(kTremRate);
+        constexpr double freeHz[] = {0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16};
+        constexpr double beats[] = {4, 2, 1, 0.5, 1.0 / 3, 0.25, 1.0 / 6, 0.125};
+        double hz = rate < 12 ? freeHz[rate] : 0.0;
+        double phase = -1.0; // Negative selects the DSP's continuous free oscillator.
+        float depth = get(kTremDepth);
+        if (rate >= 12)
+        {
+            const auto& t = ctx.transport;
+            if (t.valid && t.playing && t.tempoValid && t.ppqValid &&
+                std::isfinite(t.bpm) && t.bpm > 0.0 && std::isfinite(t.ppqPos))
+            {
+                // Re-anchor every block: starts, seeks and reported loop wraps
+                // follow the host rather than a tempo-only independent clock.
+                const double cycles = t.ppqPos / beats[rate - 12];
+                phase = cycles - std::floor(cycles);
+                hz = t.bpm / (60.0 * beats[rate - 12]);
+            }
+            else depth = 0.0f; // Stopped/missing transport: leave live input audible.
+        }
         mpc_guitar_dsp_process(&dsp_, ir, ctx.inputs, ctx.outputs,
                               ctx.numInputs, ctx.numOutputs, ctx.numFrames,
-                              get(kGain), get(kTone), get(kMix), get(kWahSensitivity), get(kWahSweep));
+                              get(kGain), get(kTone), get(kMix), get(kWahSensitivity), get(kWahSweep),
+                              hz, depth, phase);
     }
 
     // HOW TO: react instantly to a parameter change (e.g. recompute coefficients).
@@ -343,7 +372,7 @@ private:
         info.name         = "MPC Guitar";
         info.vendor       = "MPC Guitar Project";   // must match plugin.json "manufacturer"
         info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
-        info.version      = 1320;           // 1.3.2.0
+        info.version      = 1400;           // 1.4.0.0
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -363,7 +392,7 @@ private:
 
 // The pinned SDK leaves absent chunk parameters at their current values and
 // has no pre-load hook. Seed the new defaults before it applies the chunk,
-// so loading an old project into an already-active wah cannot leave it on.
+// so loading an old project cannot leave newly added effects active.
 static VstIntPtr guitarDispatcher(AEffect* effect, VstInt32 opcode, VstInt32 index,
                                   VstIntPtr value, void* ptr, float opt)
 {
@@ -372,6 +401,8 @@ static VstIntPtr guitarDispatcher(AEffect* effect, VstInt32 opcode, VstInt32 ind
         auto* plugin = static_cast<MPCGuitar*>(effect->object);
         plugin->set(kWahSensitivity, 50.0f);
         plugin->set(kWahSweep, 0.0f);
+        plugin->set(kTremRate, 5.0f);
+        plugin->set(kTremDepth, 0.0f);
     }
     return mpc::detail::dispatcher(effect, opcode, index, value, ptr, opt);
 }
