@@ -2,7 +2,7 @@
 //
 // SDK shell: parameters, presets, host state, IR housekeeping, and the VST2
 // entry point. Audio processing lives in dsp/src/lib.rs:
-//   Touch wah -> IR convolution -> gain -> low-pass tone -> tremolo -> dry/wet.
+//   Touch wah -> IR convolution -> gain -> low-pass -> tremolo -> reverse -> dry/wet.
 // This file owns all memory: it decodes the factory IRs embedded from
 // irs/*.wav and the user's IRs from Content/IRs/ in the installed plugin
 // folder, resamples and prepares them for the host rate (via Rust), and hands
@@ -55,6 +55,10 @@ enum ParamIndex
     kWahSweep,       // 0..100: cutoff movement; zero bypasses the wah
     kTremRate,       // Hz speeds followed by playhead-locked beat divisions
     kTremDepth,      // 0..100: zero bypasses tremolo
+    kReverseTime,    // milliseconds followed by tempo-derived slice durations
+    kReverseRepeats,
+    kReverseDuck,
+    kReverseLevel,   // zero leaves the existing wet path unchanged
     kNumParams
 };
 
@@ -231,19 +235,29 @@ public:
             "1/1 Sync", "1/2 Sync", "1/4 Sync", "1/8 Sync", "1/8T Sync",
             "1/16 Sync", "1/16T Sync", "1/32 Sync"}, 5));
         addParam(mpc::floatParam("trem_depth", "Depth", 0.0f, 100.0f, 0.0f, "", 0));
+        addParam(mpc::choiceParam("reverse_time", "Time", {
+            "50 ms", "75 ms", "100 ms", "150 ms", "200 ms", "300 ms", "450 ms",
+            "600 ms", "800 ms", "1000 ms", "1500 ms", "2000 ms",
+            "1/2 Sync", "1/2D Sync", "1/2T Sync",
+            "1/4 Sync", "1/4D Sync", "1/4T Sync",
+            "1/8 Sync", "1/8D Sync", "1/8T Sync",
+            "1/16 Sync", "1/16D Sync", "1/16T Sync"}, 6));
+        addParam(mpc::floatParam("reverse_repeats", "Repeats", 0.0f, 100.0f, 35.0f, "", 0));
+        addParam(mpc::floatParam("reverse_duck", "Duck", 0.0f, 100.0f, 50.0f, "", 0));
+        addParam(mpc::floatParam("reverse_level", "Echo Level", 0.0f, 100.0f, 0.0f, "", 0));
 
         // Optional built-in presets (plain values, in parameter order).
-        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f});
-        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f});
-        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f});
+        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f});
+        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f});
+        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f});
 
-        // The convolution rings on after the input stops (assume up to 96 kHz).
-        info_.tailSamples = std::max(1, (int)std::ceil(longestSeconds * 96000.0));
+        // Worst-case reverse decay (.75 feedback, two-second slices), plus IR.
+        info_.tailSamples = (int)std::ceil((longestSeconds + 120.0) * 96000.0);
     }
 
     bool formatValue(int index, float plainValue, std::string& out) override
     {
-        if (index == kWahSweep || index == kTremDepth)
+        if (index == kWahSweep || index == kTremDepth || index == kReverseLevel || index == kReverseDuck)
         {
             // Only exact zero is Off. Even a tiny nonzero value remains visible.
             out = plainValue == 0.0f ? "Off" : plainValue < 1.0f ? "<1" : std::to_string((int)std::lround(plainValue));
@@ -265,6 +279,10 @@ public:
         mpc_guitar_dsp_prepare(&dsp_, (float)sampleRate, workspace_.data(),
                                (int32_t)workspace_.size(), get(kGain), get(kMix),
                                get(kWahSensitivity), get(kWahSweep));
+        // Two seconds per slice, two slices of history, stereo interleaved.
+        reverseHistory_.assign(2 * ((size_t)std::ceil(4.0 * sampleRate) + 2), 0.0f);
+        mpc_guitar_reverse_prepare(&dsp_, reverseHistory_.data(), (int32_t)reverseHistory_.size() / 2);
+        reverseSeconds_ = 0.450f;
     }
 
     // Called on resume and after a preset/state load: clear all memory.
@@ -300,10 +318,23 @@ public:
             }
             else depth = 0.0f; // Stopped/missing transport: leave live input audible.
         }
+        const int time = getInt(kReverseTime);
+        constexpr float freeSeconds[] = {.050f, .075f, .100f, .150f, .200f, .300f,
+                                         .450f, .600f, .800f, 1.0f, 1.5f, 2.0f};
+        constexpr double reverseBeats[] = {2, 3, 4.0 / 3, 1, 1.5, 2.0 / 3,
+                                           .5, .75, 1.0 / 3, .25, .375, 1.0 / 6};
+        if (time < 12) reverseSeconds_ = freeSeconds[time];
+        else if (ctx.transport.valid && ctx.transport.tempoValid &&
+                 std::isfinite(ctx.transport.bpm) && ctx.transport.bpm > 0.0)
+            reverseSeconds_ = (float)std::max(.050, std::min(2.0,
+                60.0 * reverseBeats[time - 12] / ctx.transport.bpm));
+        // No playing/PPQ requirement: sync means duration, never bar alignment.
+        // Missing timing holds the last valid duration (450 ms before any tempo).
         mpc_guitar_dsp_process(&dsp_, ir, ctx.inputs, ctx.outputs,
                               ctx.numInputs, ctx.numOutputs, ctx.numFrames,
                               get(kGain), get(kTone), get(kMix), get(kWahSensitivity), get(kWahSweep),
-                              hz, depth, phase);
+                              hz, depth, phase, reverseSeconds_, get(kReverseRepeats),
+                              get(kReverseDuck), get(kReverseLevel));
     }
 
     // HOW TO: react instantly to a parameter change (e.g. recompute coefficients).
@@ -372,7 +403,7 @@ private:
         info.name         = "MPC Guitar";
         info.vendor       = "MPC Guitar Project";   // must match plugin.json "manufacturer"
         info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
-        info.version      = 1400;           // 1.4.0.0
+        info.version      = 1500;           // 1.5.0.0
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -386,6 +417,8 @@ private:
     std::vector<std::vector<float>> irStorage_;     // prepared IRs at preparedRate_
     std::vector<MpcGuitarIr> irs_;                  // views into irStorage_
     std::vector<float> workspace_;                  // Rust's frequency-domain delay line
+    std::vector<float> reverseHistory_;
+    float reverseSeconds_ = 0.450f;
     double preparedRate_ = 0.0;
     MpcGuitarDsp dsp_{};
 };
@@ -403,6 +436,10 @@ static VstIntPtr guitarDispatcher(AEffect* effect, VstInt32 opcode, VstInt32 ind
         plugin->set(kWahSweep, 0.0f);
         plugin->set(kTremRate, 5.0f);
         plugin->set(kTremDepth, 0.0f);
+        plugin->set(kReverseTime, 6.0f);
+        plugin->set(kReverseRepeats, 35.0f);
+        plugin->set(kReverseDuck, 50.0f);
+        plugin->set(kReverseLevel, 0.0f);
     }
     return mpc::detail::dispatcher(effect, opcode, index, value, ptr, opt);
 }

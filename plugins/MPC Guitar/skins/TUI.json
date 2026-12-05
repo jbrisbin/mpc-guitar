@@ -1380,6 +1380,85 @@
                     ]
                 },
                 "qlinkBoundsData": ["344 204 592 318"]
+            },
+            {
+                "version": 1, "tabName": "REVERSE", "fnKeyIndex": 3, "fnKeySubIndex": 0,
+                "componentDefinition": {
+                    "version": 2, "actions": [],
+                    "backgroundData": {
+                        "version": 1,
+                        "focussed": {"version": 1, "colour": "ffede1c9", "image": "background.png"},
+                        "unfocussed": {"version": 1, "colour": "ffede1c9", "image": "background.png"}
+                    },
+                    "ignoreMousePresses": false, "disableCoarseDataWheel": false,
+                    "componentsData": [
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "title", "type": "Label", "data": {
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"},
+                                "type": "Text", "handleName": "Data", "text": "REVERSE ECHO"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "92 62 760 72"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "subtitle", "type": "Label", "data": {
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 18.0}, "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"},
+                                "type": "Text", "handleName": "Data", "text": "PLAY A PHRASE. LEAVE SOME SPACE."}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 650 28"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "brand", "type": "Label", "data": {
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0}, "colour": "ff801e35", "justification": "right verticallyCentred", "case": "Original"},
+                                "type": "Text", "handleName": "Data", "text": "MPC GUITAR"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "890 84 290 36"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "Time", "type": "pedalUni", "data": {"version": 1, "handleName": "Data"}},
+                            "handle remapping": {"version": 1, "map": [{"key": "Data", "value": "Parameter 8"}]},
+                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "100 220 240 286"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "Repeats", "type": "pedalUni", "data": {"version": 1, "handleName": "Data"}},
+                            "handle remapping": {"version": 1, "map": [{"key": "Data", "value": "Parameter 9"}]},
+                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "380 220 240 286"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "Duck", "type": "pedalUni", "data": {"version": 1, "handleName": "Data"}},
+                            "handle remapping": {"version": 1, "map": [{"key": "Data", "value": "Parameter 10"}]},
+                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "660 220 240 286"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "Echo Level", "type": "pedalUni", "data": {"version": 1, "handleName": "Data"}},
+                            "handle remapping": {"version": 1, "map": [{"key": "Data", "value": "Parameter 11"}]},
+                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "940 220 240 286"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "sync hint", "type": "Label", "data": {
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0}, "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"},
+                                "type": "Text", "handleName": "Data", "text": "D = DOTTED / T = TRIPLET / MIX ON MAIN"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 562 680 28"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "edit hint", "type": "Label", "data": {
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0}, "colour": "ff665d50", "justification": "right verticallyCentred", "case": "Original"},
+                                "type": "Text", "handleName": "Data", "text": "DOUBLE-TAP TO EDIT"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "800 562 380 28"}
+                        }
+                    ]
+                },
+                "qlinkBoundsData": ["84 204 1112 318"]
             }
         ]
     }

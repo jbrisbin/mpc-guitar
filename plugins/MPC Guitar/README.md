@@ -5,10 +5,10 @@ The DSP is written in Rust, with a thin C++ shell retaining the official SDK's
 parameters, presets, plugin loading, and saved-state support.
 
 It is an impulse-response (IR) convolver for guitar cabinets with an optional
-two-control Touch Wah and free/playhead-synced tremolo. On the wet path, stereo
+two-control Touch Wah, free/playhead-synced tremolo and ducked reverse echo. On the wet path, stereo
 input passes through the wah, then the selected IR, gain, a one-pole low-pass
-tone control and tremolo, then blends with the original dry input. It loads
-with **Sweep Off** and **Depth Off** at
+tone control, tremolo and reverse echo, then blends with the original dry input. It loads
+with **Sweep Off**, **Depth Off** and **Echo Level Off** at
 **100% Mix** with the first embedded IR selected. Convolution adds **no
 latency**. No distortion or amp model is implemented yet; put an amp or
 drive before it.
@@ -60,6 +60,60 @@ large knob editor, not a list.
 | Sweep | Off (0)–100 | Off | WAH page: upward filter movement; zero bypasses the wah |
 | Rate | 0.25–16 Hz speeds, then 1/1–1/32 Sync divisions | 2 Hz | TREM page: free speed or playhead-locked note length |
 | Depth | Off (0)–100 | Off | TREM page: stereo-linked volume pulse on the wet path |
+| Time | 50–2000 ms choices, then straight/dotted/triplet Sync | 450 ms | REVERSE page: reversed slice duration |
+| Repeats | 0–100 | 35 | REVERSE page: dark feedback, capped at 75% |
+| Duck | Off (0)–100 | 50 | REVERSE page: incoming guitar suppresses echoes, not direct audio |
+| Echo Level | Off (0)–100 | Off | REVERSE page: echo added within the wet path, before MAIN Mix |
+
+### Ducked reverse echo (1.5.0)
+
+Open **REVERSE** on the fourth function key. Screen mode Q-Links 13–16 control
+**Time**, **Repeats**, **Duck**, **Echo Level**. Existing MAIN/WAH/TREM pages,
+Program mode and all six MPC Sample knob assignments remain unchanged.
+The Sample cannot edit reverse controls; Echo Level is Off in all factory programs.
+
+Time is a stepped selector: **50, 75, 100, 150, 200, 300, 450, 600, 800, 1000,
+1500, 2000 ms**, followed by **1/2, 1/4, 1/8, 1/16** notes, each with straight,
+**D** (dotted, 1.5×) and **T** (triplet, 2/3×) choices labeled Sync. For example,
+1/8D at 100 BPM gives 450 ms. Sync uses the latest valid BPM per block, even
+when stopped and without PPQ; it controls duration, **not bar alignment**.
+Missing/invalid tempo holds the last valid duration, or 450 ms before the first
+valid tempo. All durations are bounded to 50–2000 ms, including synced values
+at extreme tempos. Changing a sync division without timing also holds the old
+duration until valid tempo returns; selecting a free time works immediately.
+
+Two half-overlapping triangular windows play captured stereo history backwards.
+Each read head keeps a fixed capture origin; duration changes crossfade between
+two pairs over 20 ms rather than pitch-bending a moving delay. Rapid automation
+finishes the current fade before taking the newest duration. The original wet
+signal remains immediate; the reversed slices arrive later. The echo has a fixed
+3.5 kHz one-pole low-pass, including in its feedback loop. Repeats maps to 0–75%
+feedback; only the feedback contribution is bounded to ±4 to limit overload.
+This is not an output limiter: echoes and positive Gain can still clip.
+
+Duck senses the maximum absolute **original incoming** left/right sample, with
+5 ms attack and 180 ms release, preserving stereo even with opposite polarity.
+It attenuates only the added echo (not feedback, the immediate wet signal, or
+the dry input). Echo Level, Repeats and Duck use 10 ms smoothing. Echo Level
+Off returns to exact bypass after its fade. MAIN Mix still blends the entire
+wet chain with the original dry input. No MIDI, external sidechain, pitch shift,
+freeze, pad trigger or slice editor is involved.
+
+The four parameters append at indices 8–11 (`reverse_time`, `reverse_repeats`,
+`reverse_duck`, `reverse_level`). Old states loaded into an active echo and all
+built-in programs restore Echo Level Off; new states save all four values.
+History is preallocated in prepare (about 1.47 MiB at 48 kHz, 2.93 MiB at
+96 kHz), cleared on reset, and never allocated in processing.
+
+Native VST tests cover backward sample order/windowing against an independent
+reference, immediate and dry paths, all 12 synced choices, stopped/no-PPQ use,
+missing/invalid timing hold, tempo changes, duration bounds, stereo-linked duck,
+feedback decay, reset, in-place/variable blocks and 44.1/48 kHz processing.
+These validate supplied host data, not real MPC behavior. **Device checks still
+required:** listen to phrase swells and time/level automation, verify tempo at
+track/program inserts and stop/continue, drag/edit/focus/Q-Link behavior, save
+and reload existing projects, and measure ARM CPU/headroom with long IRs.
+Begin at low monitoring level. No hardware installation is performed by builds.
 
 ### Tremolo (1.4.0)
 
@@ -207,7 +261,8 @@ MIDI Config → Dev Enhancements (Beta) → Custom Plug-In Support, then install
 through the microSD card in SD Card Access mode. Knobs 1–3 are **Gain**, **Tone**,
 and **Mix**; SHIFT + knobs 1–3 are **Cab**, **Sens** (Sensitivity), and **Sweep**.
 The Sample has no plugin edit screen; these six parameters are on its knobs.
-The added tremolo controls are not accessible there and default Off.
+The added tremolo and reverse controls are not accessible there; Depth and
+Echo Level default Off.
 
 ## Project layout
 

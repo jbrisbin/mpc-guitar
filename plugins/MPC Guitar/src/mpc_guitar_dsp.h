@@ -47,13 +47,20 @@ void mpc_guitar_dsp_prepare(MpcGuitarDsp*, float sampleRate, float* workspace,
                             float wahSensitivity, float wahSweep);
 void mpc_guitar_dsp_reset(MpcGuitarDsp*, float gainDb, float mixPercent,
                           float wahSensitivity, float wahSweep);
+// Bind shell-owned interleaved stereo storage after prepare(), never in process.
+// capacity >= 2 * maximum slice frames + 2. Reset clears this history too.
+void mpc_guitar_reverse_prepare(MpcGuitarDsp*, float* ring, int32_t capacity);
 // `ir` null = "Direct" (no convolution). Changing `ir` crossfades (~12 ms).
 // Tremolo: Hz speed, depth 0..100, phase <0 for free running or [0,1) for
 // playhead sync at this block's first sample. Depth zero smoothly bypasses.
+// Reverse: duration .05..2 seconds; repeats, duck and level 0..100.
+// Level zero preserves the wet signal; duck senses the original stereo input.
 void mpc_guitar_dsp_process(MpcGuitarDsp*, const MpcGuitarIr* ir,
                             const float* const* inputs, float* const* outputs,
                             int numInputs, int numOutputs, int frames,
                             float gainDb, float toneHz, float mixPercent,
                             float wahSensitivity, float wahSweep,
-                            double tremHz, float tremDepth, double tremPhase);
+                            double tremHz, float tremDepth, double tremPhase,
+                            float reverseSeconds, float reverseRepeats,
+                            float reverseDuck, float reverseLevel);
 }

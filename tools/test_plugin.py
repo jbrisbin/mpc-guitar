@@ -56,13 +56,15 @@ class PluginDisplayTest(unittest.TestCase):
 
         dispatch(effect, 0, 0, 0, None, 0)  # effOpen
         try:
-            self.assertEqual(effect.contents.numParams, 8)
+            self.assertEqual(effect.contents.numParams, 12)
             self.assertEqual(text(8, 4), "Sensitivity")
             self.assertEqual(text(8, 5), "Sweep")
             self.assertEqual(text(7, 4), "50")
             self.assertEqual(text(7, 5), "Off")
             self.assertEqual((text(8, 6), text(8, 7)), ("Rate", "Depth"))
             self.assertEqual((text(7, 6), text(7, 7)), ("2 Hz", "Off"))
+            self.assertEqual([text(8, i) for i in range(8, 12)], ["Time", "Repeats", "Duck", "Echo Level"])
+            self.assertEqual([text(7, i) for i in range(8, 12)], ["450 ms", "35", "50", "Off"])
             for rate, expected in [(0, "0.25 Hz"), (11, "16 Hz"), (12, "1/1 Sync"),
                                    (14, "1/4 Sync"), (18, "1/16T Sync"), (19, "1/32 Sync")]:
                 effect.contents.setParameter(effect, 6, rate / 19)
@@ -88,17 +90,21 @@ class PluginDisplayTest(unittest.TestCase):
                 effect.contents.setParameter(effect, 5, 0.8)
                 effect.contents.setParameter(effect, 6, 0.9)
                 effect.contents.setParameter(effect, 7, 0.8)
+                effect.contents.setParameter(effect, 11, 0.8)
                 dispatch(effect, 2, 0, program, None, 0)  # effSetProgram
                 self.assertEqual(text(7, 1), expected)
                 self.assertEqual(text(7, 4), "50")
                 self.assertEqual(text(7, 5), "Off")
                 self.assertEqual((text(7, 6), text(7, 7)), ("2 Hz", "Off"))
+                self.assertEqual(text(7, 11), "Off")
 
             # New state preserves both wah values rather than restoring defaults.
             effect.contents.setParameter(effect, 4, 0.73)
             effect.contents.setParameter(effect, 5, 0.42)
             effect.contents.setParameter(effect, 6, 14 / 19)
             effect.contents.setParameter(effect, 7, 0.67)
+            for i, value in enumerate([19 / 23, .61, .72, .83], start=8):
+                effect.contents.setParameter(effect, i, value)
             data = ct.c_void_p()
             size = dispatch(effect, 23, 0, 0, ct.byref(data), 0)
             saved = ct.create_string_buffer(ct.string_at(data, size))
@@ -108,6 +114,15 @@ class PluginDisplayTest(unittest.TestCase):
             self.assertAlmostEqual(effect.contents.getParameter(effect, 5), 0.42)
             self.assertEqual(text(7, 6), "1/4 Sync")
             self.assertEqual(text(7, 7), "67")
+            self.assertEqual([text(7, i) for i in range(8, 12)], ["1/8D Sync", "61", "72", "83"])
+
+            # A genuine 1.4.0-shaped chunk retains tremolo and clears reverse,
+            # even when loaded into an instance with the echo already active.
+            legacy_trem = struct.pack("<4sII", b"MPCP", 2, 1) + bytes([10]) + b"trem_depth" + struct.pack("<ffI", 67.0, .67, 0)
+            buffer = ct.create_string_buffer(legacy_trem)
+            self.assertEqual(dispatch(effect, 24, 0, len(legacy_trem), buffer, 0), 1)
+            self.assertEqual(text(7, 7), "67")
+            self.assertEqual([text(7, i) for i in range(8, 12)], ["450 ms", "35", "50", "Off"])
 
             # A legacy saved Tone=800 Hz must still select the same cutoff,
             # not be interpreted as 800 points on the new display scale. Load
@@ -336,6 +351,148 @@ def write_ir(path, frames=2000, rate=48000):
         w.setframerate(rate)
         w.writeframes(b"".join(struct.pack("<h", int(20000 * math.exp(-n / 300.0) * math.cos(n)))
                                for n in range(frames)))
+
+
+class ReverseTest(unittest.TestCase):
+    """Public-host audio checks; no dependency on Rust's private state/layout."""
+
+    setUp = TremoloTest.setUp
+    tearDown = TremoloTest.tearDown
+
+    def render(self, left, right, timeline, repeats=0, duck=0, level=1, mix=1,
+               sr=48000, blocks=(127,), inplace=True, extra=(), automation=None):
+        self.dispatch(self.effect, 12, 0, 0, None, 0)
+        self.dispatch(self.effect, 10, 0, 0, None, sr)
+        self.dispatch(self.effect, 11, 0, 512, None, 0)
+        for index, value in [(0, .5), (1, 1), (2, mix), (3, 0), (4, .5), (5, 0),
+                             (6, 5/19), (7, 0), (9, repeats), (10, duck), (11, level), *extra]:
+            self.effect.contents.setParameter(self.effect, index, value)
+        self.dispatch(self.effect, 12, 0, 1, None, 0)
+        result = [[], []]
+        offset = block = 0
+        for segment, (frames, time, bpm, flags, ppq) in enumerate(timeline):
+            for index, value in (automation or {}).get(segment, ()):
+                self.effect.contents.setParameter(self.effect, index, value)
+            self.effect.contents.setParameter(self.effect, 8, time / 23)
+            self.has_time = flags is not None
+            self.time.tempo, self.time.flags, self.time.ppqPos = bpm, flags or 0, ppq
+            end = offset + frames
+            while offset < end:
+                count = min(blocks[block % len(blocks)], end - offset)
+                inputs = [(ct.c_float * count)(*samples[offset:offset+count]) for samples in (left, right)]
+                outputs = inputs if inplace else [(ct.c_float * count)(), (ct.c_float * count)()]
+                pointers = ct.POINTER(ct.c_float) * 2
+                self.effect.contents.processReplacing(self.effect, pointers(*inputs), pointers(*outputs), count)
+                for ch in range(2):
+                    result[ch].extend(outputs[ch])
+                offset += count
+                block += 1
+        self.assertEqual(offset, len(left))
+        return result
+
+    def assert_audio_equal(self, actual, expected, tolerance=2e-6):
+        for ch in range(2):
+            self.assertLess(max(abs(a-b) for a, b in zip(actual[ch], expected[ch])), tolerance)
+
+    def test_reverse_order_windows_dark_filter_and_immediate_path(self):
+        # Asymmetric rising saws expose forward playback, crossfeed and wrong
+        # slice origins. Reference uses absolute grain boundaries, not read heads.
+        for sr in (44100, 48000):
+            count = sr // 2
+            left = [.2 * ((i % 1279) / 1279) for i in range(count)]
+            right = [-.13 * ((i % 773) / 773) for i in range(count)]
+            timeline = [(count, 2, 120, RUNNING, .37)]  # 100 ms
+            extra = [(7, .73)]  # Echo must capture AFTER active tremolo.
+            off = self.render(left, right, timeline, level=0, sr=sr, extra=extra)
+            on = self.render(left, right, timeline, sr=sr, extra=extra)
+            length = int(.1 * sr / 2) * 2
+            dark = 1 - math.exp(-2 * math.pi * 3500 / sr)
+            smooth = math.exp(-1 / (.010 * sr))
+            for ch in range(2):
+                filtered = 0
+                expected = []
+                for n in range(count):
+                    echo = 0
+                    for shift in (0, length // 2):
+                        start = ((n + shift) // length) * length - shift
+                        age = n - start
+                        index = start - 1 - age
+                        if index >= 0:
+                            echo += (1 - abs(2 * age / length - 1)) * off[ch][index]
+                    filtered += dark * (echo - filtered)
+                    expected.append(off[ch][n] + filtered * (1 - smooth ** (n + 1)))
+                self.assertLess(max(abs(a-b) for a, b in zip(on[ch], expected)), 5e-6)
+            self.assertEqual(on[0][:length//4], off[0][:length//4])
+            self.assertNotEqual(on[0][-1000:], off[0][-1000:])
+            self.assert_audio_equal(on, self.render(left, right, timeline, sr=sr, blocks=(1, 32, 511), inplace=False, extra=extra))
+            dry = self.render(left, right, timeline, mix=0, sr=sr, repeats=1, duck=1)
+            for actual, source in zip(dry, (left, right)):
+                self.assertLess(max(abs(a-b) for a, b in zip(actual, source)), 1e-8)
+
+    def test_all_sync_durations_hold_missing_timing_and_ignore_position(self):
+        count = 24000
+        left = [.13 * math.sin(i * .031) for i in range(count)]
+        right = [-.07 * math.cos(i * .073) for i in range(count)]
+        beats = [2, 3, 4/3, 1, 1.5, 2/3, .5, .75, 1/3, .25, .375, 1/6]
+        for index, beat in enumerate(beats, 12):
+            # Every division at this BPM must equal the 450 ms free choice.
+            bpm = 60 * beat / .45
+            reference = self.render(left, right, [(count, 6, 0, None, 0)])
+            synced = self.render(left, right, [(6000, index, bpm, TEMPO_VALID, math.nan),
+                (6000, index, bpm, RUNNING, 91.37), (6000, index, 0, None, -2),
+                (6000, index, math.nan, RUNNING, 0)], blocks=(32, 511), inplace=False)
+            self.assert_audio_equal(synced, reference)
+        # No initial tempo uses 450 ms. Valid tempo changes change duration;
+        # then invalid BPM/absent flags must hold that new duration.
+        self.assert_audio_equal(reference, self.render(left, right, [(count, 19, 0, None, 0)]))
+        reference = self.render(left, right, [(8000, 6, 0, None, 0), (16000, 2, 0, None, 0)])
+        changed = self.render(left, right, [(8000, 19, 100, RUNNING, .7),
+            (8000, 19, 450, TEMPO_VALID, 0), (4000, 19, -1, RUNNING, 1),
+            (4000, 19, 120, PLAYING, 2)])
+        self.assert_audio_equal(changed, reference)
+        # Duration clamps at both ends, including extremely slow/fast tempos.
+        for bpm, choice in ((1, 11), (100000, 0)):
+            self.assert_audio_equal(self.render(left, right, [(count, 19, bpm, RUNNING, 0)]),
+                                    self.render(left, right, [(count, choice, 0, None, 0)]))
+
+    def test_linked_input_duck_and_bounded_feedback_decay(self):
+        sr, count = 48000, 48000 * 10
+        # Right-hand phrase ends; unrelated LEFT guitar must duck RIGHT echoes.
+        right = [.25 * math.sin(i * .05) if i < 12000 else 0 for i in range(count)]
+        left = [.6 if 12000 <= i < 36000 else 0 for i in range(count)]
+        timeline = [(count, 6, 120, RUNNING, 0)]
+        off = self.render(left, right, timeline, repeats=1, duck=0)
+        ducked = self.render(left, right, timeline, repeats=1, duck=1)
+        energy = lambda values: sum(v*v for v in values)
+        self.assertLess(energy(ducked[1][18000:30000]), .03 * energy(off[1][18000:30000]))
+        # More than six release time constants after the left phrase stops.
+        self.assertGreater(energy(ducked[1][96000:108000]), .9 * energy(off[1][96000:108000]))
+        self.assertGreater(energy(off[1][48000:60000]), 1e-8)
+        self.assertLess(energy(off[1][-12000:]), .01 * energy(off[1][48000:60000]))
+        self.assertLess(max(abs(v) for ch in off for v in ch), 4)
+        # Stereo polarity stays intact even through feedback and self-ducking.
+        mirrored = self.render(right, [-v for v in right], timeline, repeats=1, duck=1)
+        self.assertLess(max(abs(a+b) for a, b in zip(*mirrored)), 1e-7)
+        # Fresh prepare/resume clears both history and feedback.
+        silence = [0] * count
+        self.assertEqual(self.render(silence, silence, timeline, repeats=1), [silence, silence])
+
+    def test_duration_automation_crossfades_without_steps(self):
+        # Fill the longest history with DC. Every old/new window pair must
+        # sum to unity during rapid retargeting, including at the ring wrap.
+        timeline = [(210000, 0, 120, RUNNING, 0)]
+        timeline += [(173, (i * 7) % 12, 120, RUNNING, 0) for i in range(100)]
+        count = sum(item[0] for item in timeline)
+        source = [[.19] * count, [-.07] * count]
+        on = self.render(*source, timeline, blocks=(32, 511))
+        for ch, amplitude in enumerate((.19, -.07)):
+            self.assertLess(max(abs(v - 2 * amplitude) for v in on[ch][210000:]), 1e-5)
+        self.assert_audio_equal(on, self.render(*source, timeline, blocks=(1, 97), inplace=False))
+        off = self.render(*source, timeline, automation={1: [(11, 0)]})
+        baseline = self.render(*source, timeline, level=0)
+        for ch in range(2):
+            self.assertLess(max(abs(a-b) for a, b in zip(off[ch][209900:210100], off[ch][209901:210101])), .001)
+            self.assertEqual(off[ch][-2000:], baseline[ch][-2000:])
 
 
 class UserIrTest(unittest.TestCase):
