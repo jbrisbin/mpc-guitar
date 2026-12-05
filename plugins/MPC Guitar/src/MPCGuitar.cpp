@@ -3,6 +3,7 @@
 // SDK shell: parameters, presets, host state, IR housekeeping, and the VST2
 // entry point. Audio processing lives in dsp/src/lib.rs:
 //   Touch wah -> IR convolution -> gain -> low-pass -> tremolo -> reverse -> dry/wet.
+// CHAIN can swap tremolo and reverse; original-input detectors never move.
 // This file owns all memory: it decodes the factory IRs embedded from
 // irs/*.wav and the user's IRs from Content/IRs/ in the installed plugin
 // folder, resamples and prepares them for the host rate (via Rust), and hands
@@ -59,6 +60,7 @@ enum ParamIndex
     kReverseRepeats,
     kReverseDuck,
     kReverseLevel,   // zero leaves the existing wet path unchanged
+    kTremPosition,   // 0 = before reverse (legacy), 1 = after reverse
     kNumParams
 };
 
@@ -245,11 +247,12 @@ public:
         addParam(mpc::floatParam("reverse_repeats", "Repeats", 0.0f, 100.0f, 35.0f, "", 0));
         addParam(mpc::floatParam("reverse_duck", "Duck", 0.0f, 100.0f, 50.0f, "", 0));
         addParam(mpc::floatParam("reverse_level", "Echo Level", 0.0f, 100.0f, 0.0f, "", 0));
+        addParam(mpc::choiceParam("trem_position", "Trem Position", {"Before echo", "After echo"}, 0));
 
         // Optional built-in presets (plain values, in parameter order).
-        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f});
-        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f});
-        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f});
+        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f});
+        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f});
+        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f});
 
         // Worst-case reverse decay (.75 feedback, two-second slices), plus IR.
         info_.tailSamples = (int)std::ceil((longestSeconds + 120.0) * 96000.0);
@@ -334,7 +337,7 @@ public:
                               ctx.numInputs, ctx.numOutputs, ctx.numFrames,
                               get(kGain), get(kTone), get(kMix), get(kWahSensitivity), get(kWahSweep),
                               hz, depth, phase, reverseSeconds_, get(kReverseRepeats),
-                              get(kReverseDuck), get(kReverseLevel));
+                              get(kReverseDuck), get(kReverseLevel), getInt(kTremPosition));
     }
 
     // HOW TO: react instantly to a parameter change (e.g. recompute coefficients).
@@ -403,7 +406,7 @@ private:
         info.name         = "MPC Guitar";
         info.vendor       = "MPC Guitar Project";   // must match plugin.json "manufacturer"
         info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
-        info.version      = 1500;           // 1.5.0.0
+        info.version      = 1603;           // 1.6.3.0
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -440,6 +443,7 @@ static VstIntPtr guitarDispatcher(AEffect* effect, VstInt32 opcode, VstInt32 ind
         plugin->set(kReverseRepeats, 35.0f);
         plugin->set(kReverseDuck, 50.0f);
         plugin->set(kReverseLevel, 0.0f);
+        plugin->set(kTremPosition, 0.0f);
     }
     return mpc::detail::dispatcher(effect, opcode, index, value, ptr, opt);
 }

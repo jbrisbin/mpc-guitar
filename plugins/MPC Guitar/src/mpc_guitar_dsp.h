@@ -55,6 +55,8 @@ void mpc_guitar_reverse_prepare(MpcGuitarDsp*, float* ring, int32_t capacity);
 // playhead sync at this block's first sample. Depth zero smoothly bypasses.
 // Reverse: duration .05..2 seconds; repeats, duck and level 0..100.
 // Level zero preserves the wet signal; duck senses the original stereo input.
+// tremAfter: 0 = original order, 1 = tremolo after the complete reverse stage.
+// Changes fade wet down/up over 10 ms each, clearing reverse history at zero.
 void mpc_guitar_dsp_process(MpcGuitarDsp*, const MpcGuitarIr* ir,
                             const float* const* inputs, float* const* outputs,
                             int numInputs, int numOutputs, int frames,
@@ -62,5 +64,5 @@ void mpc_guitar_dsp_process(MpcGuitarDsp*, const MpcGuitarIr* ir,
                             float wahSensitivity, float wahSweep,
                             double tremHz, float tremDepth, double tremPhase,
                             float reverseSeconds, float reverseRepeats,
-                            float reverseDuck, float reverseLevel);
+                            float reverseDuck, float reverseLevel, int tremAfter);
 }

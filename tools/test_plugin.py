@@ -39,6 +39,71 @@ AEffect._fields_ = [
 
 
 class PluginDisplayTest(unittest.TestCase):
+    def test_chain_touch_targets_cover_the_artwork_above_all_labels(self):
+        # Hardware focus does not establish touch pass-through. Keep each
+        # complete button rectangle above its captions and value labels.
+        skin = Path(__file__).resolve().parents[1] / "plugins/MPC Guitar/skins/TUI.json"
+        page = json.loads(skin.read_text())["pageData"]
+        definitions = {entry["key"]: entry["value"] for entry in
+                       page["componentDefinitions"]["localComponentDefinitions"]}
+        definitions["CHAIN"] = next(tab["componentDefinition"] for tab in
+                                    page["tabs"] if tab["tabName"] == "CHAIN")
+        for name, count in [("chainTrem", 1), ("chainReverse", 1),
+                            ("chainOrder", 2), ("CHAIN", 4)]:
+            entries = definitions[name]["componentsData"]
+            buttons = [entry for entry in entries if
+                       entry["componentData"]["type"] == "Button" and
+                       not entry["componentData"]["name"].endswith(" touch target")]
+            targets = entries[-count:]
+            self.assertEqual(len(buttons), count)
+            for button, target in zip(buttons, targets):
+                with self.subTest(component=button["componentData"]["name"]):
+                    self.assertEqual(target["componentData"]["type"], "Button")
+                    self.assertEqual(target["bounds"]["bounds"], button["bounds"]["bounds"])
+                    original = button["componentData"]["data"]
+                    overlay = target["componentData"]["data"]
+                    for key in ("buttonId", "numButtonsInGroup", "handleName", "gestureBehaviour"):
+                        self.assertEqual(overlay[key], original[key])
+                    self.assertEqual(overlay["onImage"], overlay["offImage"])
+                    self.assertTrue((skin.parent / overlay["onImage"]).exists())
+
+    def test_page_labels_do_not_use_an_unbound_component_handle(self):
+        # Device photos show root Text labels missing while the same label
+        # type renders inside a parameter-bound component. Data exists only
+        # inside a custom component; page-level labels need a real binding.
+        skin = Path(__file__).resolve().parents[1] / "plugins/MPC Guitar/skins/TUI.json"
+        page = json.loads(skin.read_text())["pageData"]
+        for tab in page["tabs"]:
+            for entry in tab["componentDefinition"]["componentsData"]:
+                component = entry["componentData"]
+                if component["type"] == "Label":
+                    remap = {m["key"]: m["value"] for m in entry["handle remapping"]["map"]}
+                    handle = component["data"]["handleName"]
+                    with self.subTest(tab=tab["tabName"], label=component["name"]):
+                        self.assertNotEqual(remap.get(handle, handle), "Data")
+
+    def test_custom_skin_components_have_required_handle_payload(self):
+        # The firmware rejects the whole skin if a custom-component instance
+        # omits handleName (SDK ui-reference section 4.4). JSON validity and
+        # host_sim do not exercise the firmware's required-field parser.
+        skin = Path(__file__).resolve().parents[1] / "plugins/MPC Guitar/skins/TUI.json"
+        page = json.loads(skin.read_text())["pageData"]
+        custom = {entry["key"] for entry in
+                  page["componentDefinitions"]["localComponentDefinitions"]}
+        pending = [page]
+        while pending:
+            node = pending.pop()
+            if isinstance(node, list):
+                pending.extend(node)
+            elif isinstance(node, dict):
+                component = node.get("componentData", {})
+                if component.get("type") in custom:
+                    with self.subTest(component=component["name"]):
+                        self.assertEqual(component["data"].get("version"), 1)
+                        self.assertIsInstance(component["data"].get("handleName"), str)
+                        self.assertTrue(component["data"]["handleName"])
+                pending.extend(node.values())
+
     def test_tone_scale_preserves_presets_and_existing_state(self):
         library = ct.CDLL(str(LIBRARY))
         host = Dispatcher(lambda effect, opcode, index, value, ptr, opt: 2400 if opcode == 1 else 0)
@@ -56,7 +121,8 @@ class PluginDisplayTest(unittest.TestCase):
 
         dispatch(effect, 0, 0, 0, None, 0)  # effOpen
         try:
-            self.assertEqual(effect.contents.numParams, 12)
+            self.assertEqual(effect.contents.numParams, 13)
+            self.assertEqual((text(8, 12), text(7, 12)), ("Trem Position", "Before echo"))
             self.assertEqual(text(8, 4), "Sensitivity")
             self.assertEqual(text(8, 5), "Sweep")
             self.assertEqual(text(7, 4), "50")
@@ -91,12 +157,14 @@ class PluginDisplayTest(unittest.TestCase):
                 effect.contents.setParameter(effect, 6, 0.9)
                 effect.contents.setParameter(effect, 7, 0.8)
                 effect.contents.setParameter(effect, 11, 0.8)
+                effect.contents.setParameter(effect, 12, 1)
                 dispatch(effect, 2, 0, program, None, 0)  # effSetProgram
                 self.assertEqual(text(7, 1), expected)
                 self.assertEqual(text(7, 4), "50")
                 self.assertEqual(text(7, 5), "Off")
                 self.assertEqual((text(7, 6), text(7, 7)), ("2 Hz", "Off"))
                 self.assertEqual(text(7, 11), "Off")
+                self.assertEqual(text(7, 12), "Before echo")
 
             # New state preserves both wah values rather than restoring defaults.
             effect.contents.setParameter(effect, 4, 0.73)
@@ -105,6 +173,7 @@ class PluginDisplayTest(unittest.TestCase):
             effect.contents.setParameter(effect, 7, 0.67)
             for i, value in enumerate([19 / 23, .61, .72, .83], start=8):
                 effect.contents.setParameter(effect, i, value)
+            effect.contents.setParameter(effect, 12, 1)
             data = ct.c_void_p()
             size = dispatch(effect, 23, 0, 0, ct.byref(data), 0)
             saved = ct.create_string_buffer(ct.string_at(data, size))
@@ -115,6 +184,18 @@ class PluginDisplayTest(unittest.TestCase):
             self.assertEqual(text(7, 6), "1/4 Sync")
             self.assertEqual(text(7, 7), "67")
             self.assertEqual([text(7, i) for i in range(8, 12)], ["1/8D Sync", "61", "72", "83"])
+            self.assertEqual(text(7, 12), "After echo")
+
+            # A 1.5.0-shaped chunk must restore the original order even if
+            # this instance is already using the new routing option.
+            entries = [(b"reverse_level", 63.0, .63), (b"trem_depth", 71.0, .71)]
+            legacy_route = (struct.pack("<4sII", b"MPCP", 2, len(entries))
+                            + b"".join(bytes([len(key)]) + key + struct.pack("<ff", plain, norm)
+                                       for key, plain, norm in entries) + struct.pack("<I", 0))
+            buffer = ct.create_string_buffer(legacy_route)
+            self.assertEqual(dispatch(effect, 24, 0, len(legacy_route), buffer, 0), 1)
+            self.assertEqual(text(7, 12), "Before echo")
+            self.assertEqual((text(7, 7), text(7, 11)), ("71", "63"))
 
             # A genuine 1.4.0-shaped chunk retains tremolo and clears reverse,
             # even when loaded into an instance with the echo already active.
@@ -365,7 +446,8 @@ class ReverseTest(unittest.TestCase):
         self.dispatch(self.effect, 10, 0, 0, None, sr)
         self.dispatch(self.effect, 11, 0, 512, None, 0)
         for index, value in [(0, .5), (1, 1), (2, mix), (3, 0), (4, .5), (5, 0),
-                             (6, 5/19), (7, 0), (9, repeats), (10, duck), (11, level), *extra]:
+                             (6, 5/19), (7, 0), (9, repeats), (10, duck), (11, level),
+                             (12, 0), *extra]:
             self.effect.contents.setParameter(self.effect, index, value)
         self.dispatch(self.effect, 12, 0, 1, None, 0)
         result = [[], []]
@@ -428,6 +510,66 @@ class ReverseTest(unittest.TestCase):
             dry = self.render(left, right, timeline, mix=0, sr=sr, repeats=1, duck=1)
             for actual, source in zip(dry, (left, right)):
                 self.assertLess(max(abs(a-b) for a, b in zip(actual, source)), 1e-8)
+
+    def test_trem_after_echo_pulses_tails_without_modulating_detectors_or_feedback(self):
+        for sr in (44100, 48000):
+            count = sr
+            left = [.17 * math.sin(i * .071) if i < sr // 3 else 0 for i in range(count)]
+            right = [-.09 * math.cos(i * .043) for i in range(count)]
+            timeline = [(count, 2, 0, None, 0)]  # Free tremolo must work while stopped.
+            settings = dict(sr=sr, repeats=.81, duck=.76)
+            front = [(0, .57), (1, .63), (3, .5), (4, .62), (5, .78)]
+            reference = self.render(left, right, timeline, extra=front, **settings)
+            after = self.render(left, right, timeline, extra=front + [(7, .83), (12, 1)], **settings)
+            # Independent per-sample cosine, applied OUTSIDE the complete echo
+            # and duck/feedback path. Multiplying the captured history instead
+            # would disagree, especially after the left-hand phrase has ended.
+            coefficient = 1 - math.exp(-1 / (.002 * sr))
+            gain = 1
+            expected = [[], []]
+            for n in range(count):
+                target = 1 - .83 * (1 - math.cos(2 * math.pi * 2 * n / sr)) / 2
+                gain += coefficient * (target - gain)
+                for ch in range(2):
+                    expected[ch].append(reference[ch][n] * gain)
+            self.assert_audio_equal(after, expected, 5e-6)
+            self.assertGreater(sum(v*v for v in reference[0][sr//2:]), 1e-7)
+            before = self.render(left, right, timeline, extra=front + [(7, .83)], **settings)
+            self.assertGreater(max(abs(a-b) for a, b in zip(after[0], before[0])), .001)
+            self.assert_audio_equal(after, self.render(left, right, timeline,
+                extra=front + [(7, .83), (12, 1)], blocks=(1, 32, 511), inplace=False, **settings))
+            mixed = self.render(left, right, timeline, mix=.37,
+                                extra=front + [(7, .83), (12, 1)], **settings)
+            self.assert_audio_equal(mixed, [[x + .37 * (y-x) for x, y in zip(src, wet)]
+                                           for src, wet in zip((left, right), expected)], 5e-6)
+
+    def test_order_switch_fades_only_wet_clears_old_echoes_and_handles_retargeting(self):
+        sr = 48000
+        # DC exposes clicks independently of waveform slope. After a long
+        # phrase, switch during silence: old captured tails must not reappear.
+        # Continue beyond a complete ring wrap to catch stale-history leakage.
+        timeline = [(24000, 2, 0, None, 0), (4000, 2, 0, None, 0),
+                    (sr * 5, 2, 0, None, 0)]
+        count = sum(t[0] for t in timeline)
+        left = [.2] * 24000 + [0] * (count - 24000)
+        right = [-.11] * 24000 + [0] * (count - 24000)
+        switched = self.render(left, right, timeline, repeats=.8,
+                               automation={1: [(12, 1)]})
+        self.assertGreater(max(abs(v) for v in switched[0][24000:24200]), .001)
+        self.assertLess(max(abs(v) for ch in switched for v in ch[25000:]), 1e-7)
+        self.assert_audio_equal(switched, self.render(left, right, timeline, repeats=.8,
+            blocks=(1, 173, 511), inplace=False, automation={1: [(12, 1)]}))
+
+        timeline = [(12000, 2, 0, None, 0)] + [(173, 2, 0, None, 0)] * 17 + [(4000, 2, 0, None, 0)]
+        count = sum(t[0] for t in timeline)
+        automation = {i: [(12, i % 2)] for i in range(1, 19)}
+        constant = [[.2] * count, [-.11] * count]
+        mixed = self.render(*constant, timeline, mix=.37, automation=automation)
+        for values in mixed:
+            self.assertTrue(all(math.isfinite(v) for v in values))
+            self.assertLess(max(abs(a-b) for a, b in zip(values[11999:-1], values[12000:])), .002)
+        dry = self.render(*constant, timeline, mix=0, automation=automation)
+        self.assert_audio_equal(dry, constant, 1e-8)
 
     def test_all_sync_durations_hold_missing_timing_and_ignore_position(self):
         count = 24000

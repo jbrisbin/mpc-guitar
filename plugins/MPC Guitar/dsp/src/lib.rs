@@ -219,7 +219,13 @@ impl ReverseHeads {
         }
     }
 
-    unsafe fn read(&mut self, ring: *mut f32, capacity: usize, write: usize) -> [f32; 2] {
+    unsafe fn read(
+        &mut self,
+        ring: *mut f32,
+        capacity: usize,
+        write: usize,
+        filled: usize,
+    ) -> [f32; 2] {
         let mut out = [0.0; 2];
         for head in 0..2 {
             if self.age[head] == self.length {
@@ -229,8 +235,12 @@ impl ReverseHeads {
             let phase = self.age[head] as f32 / self.length as f32;
             let window = 1.0 - (2.0 * phase - 1.0).abs();
             let index = (self.origin[head] + capacity - self.age[head]) % capacity;
-            for (ch, value) in out.iter_mut().enumerate() {
-                *value += window * unsafe { *ring.add(2 * index + ch) };
+            // After a reset, only [0, filled) has been overwritten. Treat older
+            // history as silence without clearing megabytes on the audio thread.
+            if index < filled {
+                for (ch, value) in out.iter_mut().enumerate() {
+                    *value += window * unsafe { *ring.add(2 * index + ch) };
+                }
             }
             self.age[head] += 1;
         }
@@ -242,6 +252,7 @@ struct ReverseEcho {
     ring: *mut f32,
     capacity: usize,
     write: usize,
+    filled: usize,
     heads: [ReverseHeads; 2],
     active: usize,
     fade: usize,
@@ -254,20 +265,26 @@ struct ReverseEcho {
 
 impl ReverseEcho {
     fn reset(&mut self) {
+        self.clear_history();
+        self.envelope = 0.0;
+        self.level = 0.0;
+        self.feedback = 0.0;
+        self.duck = 0.0;
+    }
+
+    // Routing changes discard captured audio, not the original-input detector
+    // or parameter smoothers. Called only at the wet fade's silent midpoint.
+    fn clear_history(&mut self) {
         if self.capacity == 0 {
             return;
         }
-        unsafe { self.ring.write_bytes(0, self.capacity * 2) };
         self.write = 0;
+        self.filled = 0;
         self.heads = [ReverseHeads::start(2, 0, self.capacity); 2];
         self.heads[0].length = 0; // First duration starts without a transition.
         self.active = 0;
         self.fade = 0;
         self.filter = [0.0; 2];
-        self.envelope = 0.0;
-        self.level = 0.0;
-        self.feedback = 0.0;
-        self.duck = 0.0;
     }
 
     fn process(
@@ -306,11 +323,13 @@ impl ReverseEcho {
             self.heads[1 - self.active] = ReverseHeads::start(length, self.write, self.capacity);
             self.fade = fade_frames;
         }
-        let mut echo =
-            unsafe { self.heads[self.active].read(self.ring, self.capacity, self.write) };
+        let mut echo = unsafe {
+            self.heads[self.active].read(self.ring, self.capacity, self.write, self.filled)
+        };
         if self.fade > 0 {
-            let next =
-                unsafe { self.heads[1 - self.active].read(self.ring, self.capacity, self.write) };
+            let next = unsafe {
+                self.heads[1 - self.active].read(self.ring, self.capacity, self.write, self.filled)
+            };
             let blend = 1.0 - self.fade as f32 / fade_frames as f32;
             for ch in 0..2 {
                 echo[ch] += blend * (next[ch] - echo[ch]);
@@ -331,6 +350,7 @@ impl ReverseEcho {
             out[ch] += self.filter[ch] * self.level * duck_gain;
         }
         self.write = (self.write + 1) % self.capacity;
+        self.filled = (self.filled + 1).min(self.capacity);
         out
     }
 }
@@ -347,6 +367,9 @@ pub struct MpcGuitarDsp {
     trem_phase: f64,
     trem_gain: f64,
     reverse: ReverseEcho,
+    trem_after: bool,
+    routing_ready: bool,
+    routing_gain: f32,
 
     /// Sample index within the current partition; also the history write index.
     position: usize,
@@ -794,6 +817,8 @@ pub unsafe extern "C" fn mpc_guitar_dsp_reset(
     state.trem_phase = 0.0;
     state.trem_gain = 1.0;
     state.reverse.reset();
+    state.routing_ready = false;
+    state.routing_gain = 1.0;
 }
 
 /// Bind interleaved stereo history allocated by the shell, outside processing.
@@ -829,6 +854,7 @@ pub unsafe extern "C" fn mpc_guitar_reverse_prepare(
 /// host-derived phase in [0, 1) at the first sample of this block.
 /// Reverse seconds must be .05..2 and fit the bound history; the three reverse
 /// amounts are 0..100. Bind history with mpc_guitar_reverse_prepare to enable it.
+/// `trem_after` is 0 for the original order, 1 to pulse the complete echo output.
 /// The SDK shell guarantees these contracts. No slices are formed over audio
 /// buffers: simultaneous Rust input/output references would forbid in-place use.
 #[unsafe(no_mangle)]
@@ -852,8 +878,17 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     reverse_repeats: f32,
     reverse_duck: f32,
     reverse_level: f32,
+    trem_after: i32,
 ) {
     let state = unsafe { &mut *state };
+    let trem_after = trem_after != 0;
+    if !state.routing_ready {
+        state.trem_after = trem_after;
+        state.routing_ready = true;
+    }
+    // 10 ms down + 10 ms up, independent of host block size. A newer request
+    // can reverse the ramp; incompatible echo history is cleared only at zero.
+    let routing_step = 1.0 / (0.010 * state.sample_rate);
     let requested = if ir.is_null() {
         dirac()
     } else {
@@ -915,6 +950,15 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     for frame in 0..frames.max(0) as usize {
         state.gain += 0.002 * (target_gain - state.gain);
         state.mix += 0.002 * (target_mix - state.mix);
+        if state.trem_after != trem_after {
+            state.routing_gain = (state.routing_gain - routing_step).max(0.0);
+            if state.routing_gain == 0.0 {
+                state.reverse.clear_history();
+                state.trem_after = trem_after;
+            }
+        } else {
+            state.routing_gain = (state.routing_gain + routing_step).min(1.0);
+        }
 
         // Read every input of this frame before writing any output (in place).
         let mut dry = [0.0f32; 2];
@@ -939,7 +983,11 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
         for (channel, value) in wet_frame.iter_mut().enumerate() {
             let wet = convolved[channel] * state.gain;
             state.filters[channel] += coefficient * (wet - state.filters[channel]);
-            *value = state.filters[channel] * state.trem_gain as f32;
+            *value = if state.trem_after {
+                state.filters[channel]
+            } else {
+                state.filters[channel] * state.trem_gain as f32
+            };
         }
         let wet_frame = state.reverse.process(
             wet_frame,
@@ -954,7 +1002,13 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
             reverse_fade,
         );
         for channel in 0..channels {
-            let wet = wet_frame[channel];
+            let mut wet = wet_frame[channel];
+            if state.trem_after {
+                wet *= state.trem_gain as f32;
+            }
+            if state.routing_gain != 1.0 {
+                wet *= state.routing_gain;
+            }
             let dry = dry[channel];
             unsafe {
                 *(*outputs.add(channel)).add(frame) = dry + (wet - dry) * state.mix;
@@ -1069,6 +1123,7 @@ mod tests {
                         0.0,
                         0.0,
                         0.0,
+                        0,
                     );
                 }
                 start += n;

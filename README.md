@@ -89,7 +89,7 @@ python3 vendor/mpc-plugin-builder-sdk/tools/package.py "plugins/MPC Guitar"
 
 For the native library paths, replace `.so` with `.dylib` on macOS; on Windows,
 use `host_sim.exe` and `.dll`. The zip is written to
-`plugins/MPC Guitar/dist/mpc-guitar-1.5.0-mpc.zip`.
+`plugins/MPC Guitar/dist/mpc-guitar-1.6.3-mpc.zip`.
 
 The native VST tests also supply controlled transport inputs to verify free
 tremolo and playhead sync through tempo changes, stops, seeks and reported
@@ -138,7 +138,8 @@ C ABI; this does not affect the MPC builds.
   the C interface. Rust's state is an opaque, fixed-size block; variable-size
   buffers are sized by Rust and allocated by C++.
 - [`plugins/MPC Guitar/skins/TUI.json`](plugins/MPC%20Guitar/skins/TUI.json): the
-  hand-written `MAIN` page with freely positioned Gain, Tone, and Mix knobs.
+  hand-written pedal pages, including the CHAIN overview and Before/After echo
+  tremolo-order switch. The original MAIN/WAH/TREM/REVERSE pages are unchanged.
   `skins/background.png` is the faceplate artwork; `skins/Q-Links.json` preserves
   the hardware mapping. The SDK copies these files verbatim, without generating
   a grid layout. See the plugin README's **Editing the skin** section.
@@ -153,7 +154,11 @@ Keep UID **`JGZ1`** identical in the manifest and C++. Once you start saving MPC
 projects, preserve the parameter IDs (`gain`, `tone`, `mix`, `ir`) and their order;
 append new parameters rather than inserting or renaming them. Touch Wah uses
 indices 4–5; tremolo Rate and Depth use 6–7; reverse Time, Repeats, Duck and
-Echo Level use 8–11. Existing MPC Sample assignments are unchanged. Keep presets,
+Echo Level use 8–11; CHAIN's Trem Position uses 12 (`trem_position`). Legacy
+states and factory programs use Before echo; new states save either order.
+Switching uses a 10 ms wet fade down/up and clears echo tails, not a seamless
+morph. Detectors and dry audio always use original input. Existing MPC Sample
+assignments are unchanged; it cannot edit order. Keep presets,
 UI controls, and knob mappings in sync. Parameter 0 must remain side-effect-free
 because the MPC nudges it during load. Projects save Cab by IR name as well as
 by index, so the Cab list may differ between installs.

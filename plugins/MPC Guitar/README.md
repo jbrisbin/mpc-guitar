@@ -7,7 +7,8 @@ parameters, presets, plugin loading, and saved-state support.
 It is an impulse-response (IR) convolver for guitar cabinets with an optional
 two-control Touch Wah, free/playhead-synced tremolo and ducked reverse echo. On the wet path, stereo
 input passes through the wah, then the selected IR, gain, a one-pole low-pass
-tone control, tremolo and reverse echo, then blends with the original dry input. It loads
+tone control, tremolo and reverse echo, then blends with the original dry input.
+The **CHAIN** page can put tremolo after reverse echo instead. It loads
 with **Sweep Off**, **Depth Off** and **Echo Level Off** at
 **100% Mix** with the first embedded IR selected. Convolution adds **no
 latency**. No distortion or amp model is implemented yet; put an amp or
@@ -64,6 +65,79 @@ large knob editor, not a list.
 | Repeats | 0–100 | 35 | REVERSE page: dark feedback, capped at 75% |
 | Duck | Off (0)–100 | 50 | REVERSE page: incoming guitar suppresses echoes, not direct audio |
 | Echo Level | Off (0)–100 | Off | REVERSE page: echo added within the wet path, before MAIN Mix |
+| Trem Position | Before echo, After echo | Before echo | CHAIN page: pulse the audio captured by reverse, or the complete live + echo output |
+
+### Signal chain and order (1.6.0)
+
+**1.6.1 skin correction:** 1.6.0 omitted the required `handleName` payload
+on the four order-dependent stage component instances. This violates the MPC
+skin format and can reject the whole UI. 1.6.1 supplies and binds those handles;
+the DSP and saved routing are unchanged. A regression check now covers this
+required field, which the SDK validator and host simulator did not check.
+Device testing confirmed all five tabs load, but exposed missing page labels.
+
+**1.6.2 display correction:** page-level labels now bind directly to a valid
+parameter instead of the custom-component-only `Data` handle. Device photos
+showed these labels missing while the equivalent labels inside bound controls
+rendered correctly. CHAIN now uses two rows of wider cards, 30 px stage titles,
+26 px dark values and explanations, and 28 px order-button captions. Envelope
+and sync details are in the relevant stage inspector, rather than a tiny legend.
+Audio processing, preset/state formats and hardware assignments are unchanged.
+
+**1.6.3 touch correction:** transparent, full-card button targets now sit above
+the titles and values on all stage cards and both order choices, so text cannot
+obstruct the touch target. Device testing confirmed reliable whole-card taps,
+working order buttons and visible headings. Browser previews and the host
+simulator alone cannot verify firmware text rendering or touch behavior.
+
+Open **CHAIN** on the fifth function key. The diagram shows the actual wet
+path, its live parameter values, and the untouched original-input bypass to
+the final Mix. Tap a stage to inspect its role and find its editing page;
+this does not change audio or navigate away. Tap Cab for the full selected IR
+name. MAIN, WAH, TREM and REVERSE remain editing pages, not routing slots:
+changing pages never changes the sound.
+
+**Trem Position** is a two-position switch, also on CHAIN's Screen mode
+**Q-Link 13**. Focus it to use the data wheel; Enter opens the existing editor.
+Only tremolo and reverse exchange places. Wah, Cab, Gain/Tone and final Mix
+stay fixed; stages cannot be freely dragged or reordered.
+
+- **Before echo · original:** preserves the 1.5.0 processing order. A picked
+  chord's volume pulse is recorded into the backwards swells and feedback;
+  old echoes need not line up with the current pulse.
+- **After echo · pulse tails:** reverse captures the unpulsed wet phrase, then
+  tremolo pulses live wet audio and audible tails together. Let a chord ring
+  into reverse echo at high Depth to hear the difference. Tremolo no longer
+  affects what is captured in reverse feedback.
+
+Both orders leave the original-input wah and duck detectors unchanged. Tremolo
+Sync still follows playing + BPM + PPQ; reverse Sync uses BPM duration even
+while stopped, without playhead alignment. Free tremolo still runs stopped.
+Global Mix always blends the entire wet result with untouched input. With
+Depth Off, or with Echo Level Off and no audible echoes, settled orders sound
+the same; order is most useful with both effects audible.
+
+Treat order as a **setup choice**, not a seamless performance morph. A running
+change fades only the wet output down over 10 ms, clears reverse history at
+silence, swaps order, then fades up over 10 ms. The dry contribution never
+fades and detector/tremolo timing state is retained. Rapid requests can reverse
+the fade before the swap. Changing order discards old tails even at Depth Off;
+avoid automating it for rhythmic effects. Saved routes start directly on load.
+
+Parameter **12**, ID **`trem_position`**, is appended; all original indices,
+UID and hardware assignments remain unchanged. Old projects, including 1.5.0
+states loaded over an active After echo instance, restore **Before echo**.
+All factory programs use that original order. New projects save the choice.
+The MPC Sample's six fixed knobs remain Gain/Tone/Mix/Cab/Sens/Sweep: it cannot
+edit order, tremolo or reverse and has no CHAIN screen.
+
+Native host tests check both orders against independently calculated audio,
+feedback and duck behavior, 44.1/48 kHz, partial Mix, variable/in-place buffers,
+rapid switching, discarded tails and legacy state loading. **Still check on
+MPC:** hardware focus/Q-Link/Enter behavior, project save/reload and ARM CPU
+while switching under load. History is invalidated in constant time rather
+than zeroing the preallocated buffer inside the audio callback. Skin
+previews are software approximations, not firmware renders. Start quietly.
 
 ### Ducked reverse echo (1.5.0)
 
