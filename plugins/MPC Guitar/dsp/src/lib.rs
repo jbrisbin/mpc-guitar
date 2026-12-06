@@ -1,5 +1,5 @@
 //! MPC Guitar audio processing:
-//! touch wah -> IR convolution -> wet gain -> low-pass -> tremolo -> reverse -> dry/wet mix.
+//! touch wah -> split drive -> IR convolution -> wet gain -> low-pass -> tremolo -> reverse -> dry/wet mix.
 //!
 //! The convolver is zero-latency and uniformly partitioned:
 //! * the first `PARTITION` taps of the IR run as a direct-form FIR every sample;
@@ -50,6 +50,9 @@ unsafe extern "C" {
     pub(crate) fn cos(value: f64) -> f64;
     fn sqrt(value: f64) -> f64;
     fn pow(base: f64, exponent: f64) -> f64;
+    fn exp(value: f64) -> f64;
+    fn log1p(value: f64) -> f64;
+    fn tanh(value: f64) -> f64;
     #[cfg(not(test))]
     fn abort() -> !;
 }
@@ -193,6 +196,112 @@ impl TouchWah {
             state[0] = 2.0 * v1 - state[0];
             state[1] = 2.0 * low - state[1];
             output[channel] += self.blend * (low - input[channel]);
+        }
+        output
+    }
+}
+
+/// Split-band overdrive before the cab. A 250 Hz Linkwitz-Riley (4th-order)
+/// crossover leaves the low band clean; only the high band is soft clipped,
+/// then both bands enter the cab together. Blend moves between the clean and
+/// driven high band. Drive Off fades back to the untouched input (exact bypass).
+#[repr(C)]
+struct Drive {
+    /// TPT SVF coefficients (Butterworth, k = sqrt 2), shared by all stages.
+    a: [f32; 3],
+    /// Per channel: split filter, low-band second stage, high-band second stage.
+    integrators: [[[f32; 2]; 3]; 2],
+    /// Antiderivative anti-aliasing: previous clipper input and log-cosh value.
+    previous: [[f64; 2]; 2],
+    gain: f32,
+    norm: f32,
+    blend: f32,
+    engaged: f32,
+    smoothing: f32,
+}
+
+const DRIVE_CROSSOVER_HZ: f32 = 250.0;
+/// A high band at this amplitude leaves the clipper at the same amplitude, so
+/// raising Drive adds grit rather than mostly adding level.
+const DRIVE_REFERENCE: f64 = 0.1;
+
+/// Antiderivative of tanh: ln(cosh(v)), written to avoid overflow.
+fn log_cosh(v: f64) -> f64 {
+    let a = v.abs();
+    a + unsafe { log1p(exp(-2.0 * a)) } - core::f64::consts::LN_2
+}
+
+impl Drive {
+    fn prepare(&mut self, sample_rate: f32) {
+        let angle = core::f64::consts::PI * DRIVE_CROSSOVER_HZ as f64 / sample_rate as f64;
+        let g = (unsafe { sin(angle) / cos(angle) }) as f32;
+        let a1 = 1.0 / (1.0 + g * (g + core::f32::consts::SQRT_2));
+        self.a = [a1, g * a1, g * g * a1];
+        self.smoothing = 1.0 - unsafe { expf(-1.0 / (0.010 * sample_rate)) };
+    }
+
+    fn reset(&mut self) {
+        self.integrators = [[[0.0; 2]; 3]; 2];
+        self.previous = [[0.0; 2]; 2]; // log_cosh(0) = 0
+        let (gain, norm) = Self::targets(0.0);
+        self.gain = gain;
+        self.norm = norm;
+        self.blend = 0.0;
+        self.engaged = 0.0;
+    }
+
+    /// Clipper pre-gain (Drive 0..100 = 0..40 dB) and its output scale.
+    fn targets(drive: f32) -> (f32, f32) {
+        let gain = db_to_gain(drive * 0.4);
+        let norm = DRIVE_REFERENCE / unsafe { tanh(gain as f64 * DRIVE_REFERENCE) };
+        (gain, norm as f32)
+    }
+
+    /// One TPT SVF step; returns (low, high).
+    fn svf(a: [f32; 3], state: &mut [f32; 2], input: f32) -> (f32, f32) {
+        let v3 = input - state[1];
+        let v1 = a[0] * state[0] + a[1] * v3;
+        let v2 = state[1] + a[1] * state[0] + a[2] * v3;
+        state[0] = 2.0 * v1 - state[0];
+        state[1] = 2.0 * v2 - state[1];
+        (v2, input - core::f32::consts::SQRT_2 * v1 - v2)
+    }
+
+    fn process(&mut self, input: [f32; 2], targets: (f32, f32), blend: f32, on: bool) -> [f32; 2] {
+        self.gain += self.smoothing * (targets.0 - self.gain);
+        self.norm += self.smoothing * (targets.1 - self.norm);
+        self.blend += self.smoothing * (blend - self.blend);
+        let engage = if on { 1.0 } else { 0.0 };
+        self.engaged += self.smoothing * (engage - self.engaged);
+        if !on && self.engaged < 1.0e-7 {
+            self.engaged = 0.0;
+        }
+        let mut output = input;
+        for channel in 0..2 {
+            // Keep the filters running while bypassed, so engaging Drive starts
+            // without a filter transient. The clipper's log-cosh is skipped
+            // until needed (NaN marks it stale) to save CPU while Off.
+            let state = &mut self.integrators[channel];
+            let (low, high) = Self::svf(self.a, &mut state[0], input[channel]);
+            let low = Self::svf(self.a, &mut state[1], low).0;
+            let high = Self::svf(self.a, &mut state[2], high).1;
+            let x = (high * self.gain) as f64;
+            if self.engaged == 0.0 {
+                self.previous[channel] = [x, f64::NAN];
+                continue;
+            }
+            let [px, pf] = self.previous[channel];
+            let f = log_cosh(x);
+            let clipped = if (x - px).abs() < 1.0e-6 {
+                unsafe { tanh(0.5 * (x + px)) }
+            } else {
+                let pf = if pf.is_nan() { log_cosh(px) } else { pf };
+                (f - pf) / (x - px)
+            };
+            self.previous[channel] = [x, f];
+            let driven = clipped as f32 * self.norm;
+            let split = low + high + self.blend * (driven - high);
+            output[channel] += self.engaged * (split - input[channel]);
         }
         output
     }
@@ -364,6 +473,7 @@ pub struct MpcGuitarDsp {
     gain: f32,
     mix: f32,
     wah: TouchWah,
+    drive: Drive,
     trem_phase: f64,
     trem_gain: f64,
     reverse: ReverseEcho,
@@ -789,6 +899,7 @@ pub unsafe extern "C" fn mpc_guitar_dsp_prepare(
     let state = unsafe { &mut *state };
     state.sample_rate = sample_rate;
     state.wah.prepare(sample_rate);
+    state.drive.prepare(sample_rate);
     state.fft.init();
     if !workspace.is_null() && workspace_floats > 0 {
         state.fdl = workspace as *mut [Complex; FFT_SIZE];
@@ -814,6 +925,7 @@ pub unsafe extern "C" fn mpc_guitar_dsp_reset(
     state.gain = db_to_gain(gain_db);
     state.mix = mix_percent * 0.01;
     state.wah.reset(wah_sensitivity, wah_sweep);
+    state.drive.reset();
     state.trem_phase = 0.0;
     state.trem_gain = 1.0;
     state.reverse.reset();
@@ -855,6 +967,7 @@ pub unsafe extern "C" fn mpc_guitar_reverse_prepare(
 /// Reverse seconds must be .05..2 and fit the bound history; the three reverse
 /// amounts are 0..100. Bind history with mpc_guitar_reverse_prepare to enable it.
 /// `trem_after` is 0 for the original order, 1 to pulse the complete echo output.
+/// `drive` and `drive_blend` are 0..100; Drive zero fades to exact bypass.
 /// The SDK shell guarantees these contracts. No slices are formed over audio
 /// buffers: simultaneous Rust input/output references would forbid in-place use.
 #[unsafe(no_mangle)]
@@ -879,8 +992,11 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     reverse_duck: f32,
     reverse_level: f32,
     trem_after: i32,
+    drive: f32,
+    drive_blend: f32,
 ) {
     let state = unsafe { &mut *state };
+    let drive_targets = Drive::targets(drive);
     let trem_after = trem_after != 0;
     if !state.routing_ready {
         state.trem_after = trem_after;
@@ -970,7 +1086,10 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
         }
 
         let wah = state.wah.process(dry, target_sensitivity, target_sweep);
-        let convolved = state.convolve(wah, &requested);
+        let driven = state
+            .drive
+            .process(wah, drive_targets, drive_blend * 0.01, drive > 0.0);
+        let convolved = state.convolve(driven, &requested);
         let target_trem = 1.0 - trem_depth as f64 * 0.005 * (1.0 - oscillator_cos);
         state.trem_gain += trem_smoothing * (target_trem - state.trem_gain);
         if trem_depth == 0.0 && (1.0 - state.trem_gain).abs() < 1e-7 {
@@ -1032,6 +1151,7 @@ mod tests {
         storage: Vec<Vec<f32>>,
         irs: Vec<MpcGuitarIr>,
         wah: (f32, f32),
+        drive: (f32, f32),
     }
 
     impl Harness {
@@ -1076,6 +1196,7 @@ mod tests {
                 storage,
                 irs: prepared,
                 wah: (50.0, 0.0),
+                drive: (0.0, 100.0),
             }
         }
 
@@ -1124,6 +1245,8 @@ mod tests {
                         0.0,
                         0.0,
                         0,
+                        self.drive.0,
+                        self.drive.1,
                     );
                 }
                 start += n;
@@ -1635,6 +1758,60 @@ mod tests {
         h.process(None, &mut bypass, &mut right, &[128], (0.0, 20000.0, 100.0));
         assert_eq!(&active[23000..], &bypass[23000..]);
         assert_ne!(&active[4000..8000], &bypass[4000..8000]);
+    }
+
+    #[test]
+    fn drive_clips_only_the_upper_band_and_off_returns_to_exact_bypass() {
+        // Harmonic residual after removing the best-fit sine at the input
+        // frequency, relative to that sine. 2205 samples hold whole cycles of
+        // both test tones at 44.1 kHz. A full-band drive fails the low tone;
+        // driving the wrong band fails the high tone.
+        let distortion = |hz: f32, drive: (f32, f32)| {
+            let mut h = Harness::new(44100.0, 0.0, 100.0, &[]);
+            h.drive = drive;
+            let tone = |n: usize| 0.3 * (core::f32::consts::TAU * hz * n as f32 / 44100.0).sin();
+            let mut left: Vec<f32> = (0..22050).map(tone).collect();
+            let mut right: Vec<f32> = left.iter().map(|x| -x).collect();
+            h.process(None, &mut left, &mut right, &[127], (0.0, 20000.0, 100.0));
+            assert!(left.iter().zip(&right).all(|(l, r)| (l + r).abs() < 1e-6));
+            let y = &left[22050 - 2205..];
+            let w = |n: usize| core::f32::consts::TAU * hz * (n + 22050 - 2205) as f32 / 44100.0;
+            let a = y.iter().enumerate().map(|(n, v)| v * w(n).sin()).sum::<f32>() * 2.0 / 2205.0;
+            let b = y.iter().enumerate().map(|(n, v)| v * w(n).cos()).sum::<f32>() * 2.0 / 2205.0;
+            let residual = y
+                .iter()
+                .enumerate()
+                .map(|(n, v)| (v - a * w(n).sin() - b * w(n).cos()).powi(2))
+                .sum::<f32>()
+                / 2205.0;
+            (residual / ((a * a + b * b) / 2.0)).sqrt()
+        };
+        let low = distortion(80.0, (100.0, 100.0));
+        let high = distortion(1600.0, (100.0, 100.0));
+        assert!(low < 0.03, "lows must stay clean at full drive: {low}");
+        assert!(high > 0.2, "highs must be clipped at full drive: {high}");
+        assert!(distortion(1600.0, (100.0, 0.0)) < 0.002, "Blend 0 must not clip");
+        assert!(distortion(1600.0, (100.0, 50.0)) < high);
+
+        let input = Lcg(41).signal(24000);
+        let mut h = Harness::new(44100.0, 0.0, 100.0, &[]);
+        let mut left = input.clone();
+        let mut right = input.clone();
+        h.drive = (80.0, 100.0);
+        h.process(None, &mut left[..12000], &mut right[..12000], &[64], (0.0, 20000.0, 100.0));
+        h.drive = (0.0, 100.0);
+        h.process(None, &mut left[12000..], &mut right[12000..], &[64], (0.0, 20000.0, 100.0));
+        let mut bypass = input.clone();
+        let mut bypass_r = input;
+        Harness::new(44100.0, 0.0, 100.0, &[]).process(
+            None,
+            &mut bypass,
+            &mut bypass_r,
+            &[64],
+            (0.0, 20000.0, 100.0),
+        );
+        assert_ne!(&left[4000..12000], &bypass[4000..12000]);
+        assert_eq!(&left[23000..], &bypass[23000..]);
     }
 
     #[test]

@@ -5,14 +5,14 @@ The DSP is written in Rust, with a thin C++ shell retaining the official SDK's
 parameters, presets, plugin loading, and saved-state support.
 
 It is an impulse-response (IR) convolver for guitar cabinets with an optional
-two-control Touch Wah, free/playhead-synced tremolo and ducked reverse echo. On the wet path, stereo
-input passes through the wah, then the selected IR, gain, a one-pole low-pass
+two-control Touch Wah, split-band drive, free/playhead-synced tremolo and ducked reverse echo. On
+the wet path, stereo input passes through the wah, then the drive, then the selected IR, gain, a one-pole low-pass
 tone control, tremolo and reverse echo, then blends with the original dry input.
 The **CHAIN** page can put tremolo after reverse echo instead. It loads
-with **Sweep Off**, **Depth Off** and **Echo Level Off** at
+with **Sweep Off**, **Drive Off**, **Depth Off** and **Echo Level Off** at
 **100% Mix** with the first embedded IR selected. Convolution adds **no
-latency**. No distortion or amp model is implemented yet; put an amp or
-drive before it.
+latency**. DRIVE is a pedal-style overdrive, not an amp model; for amp
+character, put an amp before it.
 
 IRs come from two places:
 
@@ -66,6 +66,39 @@ large knob editor, not a list.
 | Duck | Off (0)–100 | 50 | REVERSE page: incoming guitar suppresses echoes, not direct audio |
 | Echo Level | Off (0)–100 | Off | REVERSE page: echo added within the wet path, before MAIN Mix |
 | Trem Position | Before echo, After echo | Before echo | CHAIN page: pulse the audio captured by reverse, or the complete live + echo output |
+| Drive | Off (0)–100 | Off | DRIVE page: overdrive of the highs only, before the cab; zero bypasses |
+| Blend | 0–100 | 100 | DRIVE page: share of driven highs; 0 leaves the highs clean |
+
+### Split-band drive (1.8.0)
+
+Open **DRIVE** on the fifth function key. Screen mode Q-Links 13–14 control
+**Drive** and **Blend**. Play palm-muted low-E chugs into a ringing E5: the
+chugs stay tight while the chord crunches.
+
+A fixed 250 Hz Linkwitz-Riley (4th-order) crossover splits the signal after
+the Touch Wah. The low band stays clean; the high band passes through an
+anti-aliased (first-order antiderivative) tanh soft clipper with up to 40 dB of
+pre-gain. Blend mixes driven and clean highs, then both bands enter the
+selected cab together, so the cab voices the whole sound. With Cab Direct the
+drive is heard unvoiced. Output is level-compensated around a moderate pick
+level, so turning up Drive mostly adds grit; very hard or very soft playing
+still changes level. Use MAIN Gain to trim. Drive and Blend smooth over 10 ms;
+Drive Off fades to an exact bypass. The detectors (wah, duck) still use the
+original input.
+
+Parameters **13–14**, IDs **`drive`** and **`drive_blend`**, are appended. Old
+projects and all factory programs load with Drive Off. The MPC Sample's six
+knobs are unchanged and cannot edit drive.
+
+**1.8.1:** DRIVE moves to the fifth function key and CHAIN to the sixth, so
+the overview is last. CHAIN's top row now has four narrower cards, Touch Wah →
+Drive → Cab → Gain/Tone; tap Drive to see its role and live Blend. The tremolo
+and reverse row, Trem Position (still Q-Link 13 on CHAIN) and saved order are
+unchanged. A six-tab skin loaded on an MPC Live III; other models are untested.
+
+**Still check on MPC:** the six function keys on other models, Q-Link and
+touch behavior, listening with real guitar and bass, and ARM CPU. The
+offline audition and native tests use synthetic plucked-string phrases.
 
 ### Signal chain and order (1.6.0)
 
@@ -90,16 +123,16 @@ obstruct the touch target. Device testing confirmed reliable whole-card taps,
 working order buttons and visible headings. Browser previews and the host
 simulator alone cannot verify firmware text rendering or touch behavior.
 
-Open **CHAIN** on the fifth function key. The diagram shows the actual wet
+Open **CHAIN** on the sixth function key. The diagram shows the actual wet
 path, its live parameter values, and the untouched original-input bypass to
 the final Mix. Tap a stage to inspect its role and find its editing page;
 this does not change audio or navigate away. Tap Cab for the full selected IR
-name. MAIN, WAH, TREM and REVERSE remain editing pages, not routing slots:
+name. MAIN, WAH, TREM, REVERSE and DRIVE remain editing pages, not routing slots:
 changing pages never changes the sound.
 
 **Trem Position** is a two-position switch, also on CHAIN's Screen mode
 **Q-Link 13**. Focus it to use the data wheel; Enter opens the existing editor.
-Only tremolo and reverse exchange places. Wah, Cab, Gain/Tone and final Mix
+Only tremolo and reverse exchange places. Wah, Drive, Cab, Gain/Tone and final Mix
 stay fixed; stages cannot be freely dragged or reordered.
 
 - **Before echo · original:** preserves the 1.5.0 processing order. A picked

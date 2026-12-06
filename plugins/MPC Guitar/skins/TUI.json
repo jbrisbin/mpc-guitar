@@ -14,7 +14,7 @@
                         "componentsData": [
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "trem stage", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_on.png", "offImage": "chain_stage_off.png", "buttonId": 3, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                                "componentData": {"version": 1, "name": "trem stage", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_on.png", "offImage": "chain_stage_off.png", "buttonId": 3, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "0 0 336 88"}
                             },
@@ -38,7 +38,7 @@
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "trem stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_touch.png", "offImage": "chain_stage_touch.png", "buttonId": 3, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                                "componentData": {"version": 1, "name": "trem stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_touch.png", "offImage": "chain_stage_touch.png", "buttonId": 3, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "0 0 336 88"}
                             }
@@ -54,7 +54,7 @@
                         "componentsData": [
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "reverse stage", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_on.png", "offImage": "chain_stage_off.png", "buttonId": 4, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                                "componentData": {"version": 1, "name": "reverse stage", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_on.png", "offImage": "chain_stage_off.png", "buttonId": 4, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "0 0 336 88"}
                             },
@@ -78,7 +78,7 @@
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "reverse stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_touch.png", "offImage": "chain_stage_touch.png", "buttonId": 4, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                                "componentData": {"version": 1, "name": "reverse stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_touch.png", "offImage": "chain_stage_touch.png", "buttonId": 4, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "0 0 336 88"}
                             }
@@ -1582,7 +1582,361 @@
                 "qlinkBoundsData": ["84 204 1112 318"]
             },
             {
-                "version": 1, "tabName": "CHAIN", "fnKeyIndex": 4, "fnKeySubIndex": 0,
+                "version": 1,
+                "tabName": "DRIVE",
+                "fnKeyIndex": 4,
+                "fnKeySubIndex": 0,
+                "componentDefinition": {
+                    "version": 2,
+                    "actions": [],
+                    "backgroundData": {
+                        "version": 1,
+                        "focussed": {
+                            "version": 1,
+                            "colour": "ffede1c9",
+                            "image": "background.png"
+                        },
+                        "unfocussed": {
+                            "version": 1,
+                            "colour": "ffede1c9",
+                            "image": "background.png"
+                        }
+                    },
+                    "ignoreMousePresses": false,
+                    "disableCoarseDataWheel": false,
+                    "componentsData": [
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "title",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Bold",
+                                            "height": 58.0
+                                        },
+                                        "colour": "ff282825",
+                                        "justification": "left verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Parameter 0",
+                                    "text": "DRIVE"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "92 62 700 72"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "subtitle",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Regular",
+                                            "height": 18.0
+                                        },
+                                        "colour": "ff665d50",
+                                        "justification": "left verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Parameter 0",
+                                    "text": "CRUNCHY HIGHS. TIGHT LOWS."
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "96 134 650 28"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "brand",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Bold",
+                                            "height": 24.0
+                                        },
+                                        "colour": "ff801e35",
+                                        "justification": "right verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Parameter 0",
+                                    "text": "MPC GUITAR"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "890 84 290 36"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Drive",
+                                "type": "pedalUni",
+                                "data": {
+                                    "version": 1,
+                                    "handleName": "Data"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": [
+                                    {
+                                        "key": "Data",
+                                        "value": "Parameter 13"
+                                    }
+                                ]
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "Yes",
+                                "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "360 220 240 286"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Blend",
+                                "type": "pedalUni",
+                                "data": {
+                                    "version": 1,
+                                    "handleName": "Data"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": [
+                                    {
+                                        "key": "Data",
+                                        "value": "Parameter 14"
+                                    }
+                                ]
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "Yes",
+                                "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "680 220 240 286"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Drive hint",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Regular",
+                                            "height": 15.0
+                                        },
+                                        "colour": "ff665d50",
+                                        "justification": "horizontallyCentred verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Parameter 0",
+                                    "text": "0 = OFF / TURN UP TO DRIVE"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "372 486 216 24"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Blend hint",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Regular",
+                                            "height": 15.0
+                                        },
+                                        "colour": "ff665d50",
+                                        "justification": "horizontallyCentred verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Parameter 0",
+                                    "text": "HOW MUCH OF THE HIGHS CLIP"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "692 486 216 24"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "mix hint",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Regular",
+                                            "height": 16.0
+                                        },
+                                        "colour": "ff665d50",
+                                        "justification": "left verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Parameter 0",
+                                    "text": "CLEAN LOWS ALSO GO THROUGH THE CAB"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "96 562 470 28"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "edit hint",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Regular",
+                                            "height": 16.0
+                                        },
+                                        "colour": "ff665d50",
+                                        "justification": "right verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Parameter 0",
+                                    "text": "DRAG TO ADJUST / DOUBLE-TAP TO EDIT"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "580 562 600 28"
+                            }
+                        }
+                    ]
+                },
+                "qlinkBoundsData": [
+                    "344 204 592 318"
+                ]
+            },
+            {
+                "version": 1, "tabName": "CHAIN", "fnKeyIndex": 5, "fnKeySubIndex": 0,
                 "componentDefinition": {
                     "version": 2, "actions": [],
                     "backgroundData": {
@@ -1630,63 +1984,81 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "wah stage", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_on.png", "offImage": "chain_stage_off.png", "buttonId": 0, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                            "componentData": {"version": 1, "name": "wah stage", "type": "Button", "data": {"version": 2, "onImage": "chain_short_on.png", "offImage": "chain_short_off.png", "buttonId": 0, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 208 336 88"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 208 248 88"}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "wah title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Touch Wah"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "108 212 312 40"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "108 212 224 40"}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "wah value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Sweep ]/Parameter 5"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "108 254 312 34"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "108 254 224 34"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "cab stage", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_on.png", "offImage": "chain_stage_off.png", "buttonId": 1, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                            "componentData": {"version": 1, "name": "drive stage", "type": "Button", "data": {"version": 2, "onImage": "chain_short_on.png", "offImage": "chain_short_off.png", "buttonId": 6, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "472 208 336 88"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "376 208 248 88"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "drive title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Drive"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "388 212 224 40"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "drive value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Drive ]/Parameter 13"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "388 254 224 34"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "cab stage", "type": "Button", "data": {"version": 2, "onImage": "chain_short_on.png", "offImage": "chain_short_off.png", "buttonId": 1, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "656 208 248 88"}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "cab title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Cab IR"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "484 212 312 40"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "668 212 224 40"}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "cab value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 3", "text": "Tap for full IR name"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "484 254 312 34"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "668 254 224 34"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "gain tone stage", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_on.png", "offImage": "chain_stage_off.png", "buttonId": 2, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                            "componentData": {"version": 1, "name": "gain tone stage", "type": "Button", "data": {"version": 2, "onImage": "chain_short_on.png", "offImage": "chain_short_off.png", "buttonId": 2, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "848 208 336 88"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "936 208 248 88"}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "gain tone title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Gain / Tone"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "860 212 312 40"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "948 212 224 40"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "gain value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithSuffix[ dB]/WithPrefix[Gain ]/Parameter 0"}},
+                            "componentData": {"version": 1, "name": "gain value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithSuffix[ dB]/Parameter 0"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "860 254 156 34"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "948 254 100 34"}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "tone value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Tone ]/Parameter 1"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "1028 254 144 34"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "1056 254 116 34"}
                         },
                         {
                             "version": 2,
@@ -1714,7 +2086,7 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "mix stage", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_on.png", "offImage": "chain_stage_off.png", "buttonId": 5, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                            "componentData": {"version": 1, "name": "mix stage", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_on.png", "offImage": "chain_stage_off.png", "buttonId": 5, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "848 328 336 88"}
                         },
@@ -1734,43 +2106,55 @@
                             "version": 2,
                             "componentData": {"version": 1, "name": "wah explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "TOUCH WAH · Edit on WAH. Original input opens the filter. Sweep Off passes audio unchanged."}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/0/6/Local/6/chain_stage"]}
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/0/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "cab explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "CAB IR · Edit on MAIN. Direct bypasses only the cabinet. Selected IR:"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/1/6/Local/6/chain_stage"]}
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/1/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "full cab name", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 26.0}, "colour": "ff801e35", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "Parameter 3"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 454 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/1/6/Local/6/chain_stage"]}
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 454 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/1/7/Local/7/chain_stage"]}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "drive explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "DRIVE · Edit on DRIVE. Clips only the highs, before the cab. Off = bypass."}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/6/7/Local/7/chain_stage"]}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "drive blend value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 26.0}, "colour": "ff801e35", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Blend ]/Parameter 14"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 454 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/6/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "gain tone explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "GAIN / TONE · Edit on MAIN. Wet gain, then low-pass tone. Dry input is unchanged."}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/2/6/Local/6/chain_stage"]}
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/2/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "trem explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "TREMOLO · Edit on TREM. Before: record the pulse. After: pulse live audio + tails. Sync follows the playhead."}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/3/6/Local/6/chain_stage"]}
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/3/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "reverse explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "REVERSE · Edit on REVERSE. Original input ducks echoes only. Sync uses BPM, even when stopped."}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/4/6/Local/6/chain_stage"]}
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/4/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "mix explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "MIX / OUT · Edit on MAIN. Always last: blends the complete wet chain with untouched input."}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/5/6/Local/6/chain_stage"]}
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/5/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
@@ -1792,25 +2176,31 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "wah stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_touch.png", "offImage": "chain_stage_touch.png", "buttonId": 0, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                            "componentData": {"version": 1, "name": "wah stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_short_touch.png", "offImage": "chain_short_touch.png", "buttonId": 0, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 208 336 88"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 208 248 88"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "cab stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_touch.png", "offImage": "chain_stage_touch.png", "buttonId": 1, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                            "componentData": {"version": 1, "name": "drive stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_short_touch.png", "offImage": "chain_short_touch.png", "buttonId": 6, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "472 208 336 88"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "376 208 248 88"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "gain tone stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_touch.png", "offImage": "chain_stage_touch.png", "buttonId": 2, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                            "componentData": {"version": 1, "name": "cab stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_short_touch.png", "offImage": "chain_short_touch.png", "buttonId": 1, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "848 208 336 88"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "656 208 248 88"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "mix stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_touch.png", "offImage": "chain_stage_touch.png", "buttonId": 5, "numButtonsInGroup": 6, "handleName": "Local/6/chain_stage", "gestureBehaviour": "Instant"}},
+                            "componentData": {"version": 1, "name": "gain tone stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_short_touch.png", "offImage": "chain_short_touch.png", "buttonId": 2, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "936 208 248 88"}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "mix stage touch target", "type": "Button", "data": {"version": 2, "onImage": "chain_stage_touch.png", "offImage": "chain_stage_touch.png", "buttonId": 5, "numButtonsInGroup": 7, "handleName": "Local/7/chain_stage", "gestureBehaviour": "Instant"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "848 328 336 88"}
                         }

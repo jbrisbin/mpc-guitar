@@ -57,6 +57,8 @@ void mpc_guitar_reverse_prepare(MpcGuitarDsp*, float* ring, int32_t capacity);
 // Level zero preserves the wet signal; duck senses the original stereo input.
 // tremAfter: 0 = original order, 1 = tremolo after the complete reverse stage.
 // Changes fade wet down/up over 10 ms each, clearing reverse history at zero.
+// Drive and driveBlend are 0..100: before the cab, a 250 Hz crossover keeps the
+// lows clean and Blend mixes soft-clipped highs. Drive zero fades to exact bypass.
 void mpc_guitar_dsp_process(MpcGuitarDsp*, const MpcGuitarIr* ir,
                             const float* const* inputs, float* const* outputs,
                             int numInputs, int numOutputs, int frames,
@@ -64,5 +66,6 @@ void mpc_guitar_dsp_process(MpcGuitarDsp*, const MpcGuitarIr* ir,
                             float wahSensitivity, float wahSweep,
                             double tremHz, float tremDepth, double tremPhase,
                             float reverseSeconds, float reverseRepeats,
-                            float reverseDuck, float reverseLevel, int tremAfter);
+                            float reverseDuck, float reverseLevel, int tremAfter,
+                            float drive, float driveBlend);
 }

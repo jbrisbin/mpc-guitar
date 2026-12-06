@@ -49,7 +49,7 @@ class PluginDisplayTest(unittest.TestCase):
         definitions["CHAIN"] = next(tab["componentDefinition"] for tab in
                                     page["tabs"] if tab["tabName"] == "CHAIN")
         for name, count in [("chainTrem", 1), ("chainReverse", 1),
-                            ("chainOrder", 2), ("CHAIN", 4)]:
+                            ("chainOrder", 2), ("CHAIN", 5)]:
             entries = definitions[name]["componentsData"]
             buttons = [entry for entry in entries if
                        entry["componentData"]["type"] == "Button" and
@@ -121,7 +121,9 @@ class PluginDisplayTest(unittest.TestCase):
 
         dispatch(effect, 0, 0, 0, None, 0)  # effOpen
         try:
-            self.assertEqual(effect.contents.numParams, 13)
+            self.assertEqual(effect.contents.numParams, 15)
+            self.assertEqual([text(8, i) for i in (13, 14)], ["Drive", "Blend"])
+            self.assertEqual([text(7, i) for i in (13, 14)], ["Off", "100"])
             self.assertEqual((text(8, 12), text(7, 12)), ("Trem Position", "Before echo"))
             self.assertEqual(text(8, 4), "Sensitivity")
             self.assertEqual(text(8, 5), "Sweep")
@@ -158,6 +160,8 @@ class PluginDisplayTest(unittest.TestCase):
                 effect.contents.setParameter(effect, 7, 0.8)
                 effect.contents.setParameter(effect, 11, 0.8)
                 effect.contents.setParameter(effect, 12, 1)
+                effect.contents.setParameter(effect, 13, 0.8)
+                effect.contents.setParameter(effect, 14, 0.3)
                 dispatch(effect, 2, 0, program, None, 0)  # effSetProgram
                 self.assertEqual(text(7, 1), expected)
                 self.assertEqual(text(7, 4), "50")
@@ -165,6 +169,7 @@ class PluginDisplayTest(unittest.TestCase):
                 self.assertEqual((text(7, 6), text(7, 7)), ("2 Hz", "Off"))
                 self.assertEqual(text(7, 11), "Off")
                 self.assertEqual(text(7, 12), "Before echo")
+                self.assertEqual([text(7, i) for i in (13, 14)], ["Off", "100"])
 
             # New state preserves both wah values rather than restoring defaults.
             effect.contents.setParameter(effect, 4, 0.73)
@@ -174,6 +179,8 @@ class PluginDisplayTest(unittest.TestCase):
             for i, value in enumerate([19 / 23, .61, .72, .83], start=8):
                 effect.contents.setParameter(effect, i, value)
             effect.contents.setParameter(effect, 12, 1)
+            effect.contents.setParameter(effect, 13, .6)
+            effect.contents.setParameter(effect, 14, .45)
             data = ct.c_void_p()
             size = dispatch(effect, 23, 0, 0, ct.byref(data), 0)
             saved = ct.create_string_buffer(ct.string_at(data, size))
@@ -185,6 +192,7 @@ class PluginDisplayTest(unittest.TestCase):
             self.assertEqual(text(7, 7), "67")
             self.assertEqual([text(7, i) for i in range(8, 12)], ["1/8D Sync", "61", "72", "83"])
             self.assertEqual(text(7, 12), "After echo")
+            self.assertEqual([text(7, i) for i in (13, 14)], ["60", "45"])
 
             # A 1.5.0-shaped chunk must restore the original order even if
             # this instance is already using the new routing option.
@@ -196,6 +204,7 @@ class PluginDisplayTest(unittest.TestCase):
             self.assertEqual(dispatch(effect, 24, 0, len(legacy_route), buffer, 0), 1)
             self.assertEqual(text(7, 12), "Before echo")
             self.assertEqual((text(7, 7), text(7, 11)), ("71", "63"))
+            self.assertEqual([text(7, i) for i in (13, 14)], ["Off", "100"])  # 1.6 states: no drive
 
             # A genuine 1.4.0-shaped chunk retains tremolo and clears reverse,
             # even when loaded into an instance with the echo already active.

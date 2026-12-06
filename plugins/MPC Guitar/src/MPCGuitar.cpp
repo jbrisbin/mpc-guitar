@@ -2,7 +2,7 @@
 //
 // SDK shell: parameters, presets, host state, IR housekeeping, and the VST2
 // entry point. Audio processing lives in dsp/src/lib.rs:
-//   Touch wah -> IR convolution -> gain -> low-pass -> tremolo -> reverse -> dry/wet.
+//   Touch wah -> split drive -> IR convolution -> gain -> low-pass -> tremolo -> reverse -> dry/wet.
 // CHAIN can swap tremolo and reverse; original-input detectors never move.
 // This file owns all memory: it decodes the factory IRs embedded from
 // irs/*.wav and the user's IRs from Content/IRs/ in the installed plugin
@@ -61,6 +61,8 @@ enum ParamIndex
     kReverseDuck,
     kReverseLevel,   // zero leaves the existing wet path unchanged
     kTremPosition,   // 0 = before reverse (legacy), 1 = after reverse
+    kDrive,          // 0..100: upper-band drive before the cab; zero bypasses
+    kDriveBlend,     // 0..100: share of the driven upper band
     kNumParams
 };
 
@@ -248,11 +250,13 @@ public:
         addParam(mpc::floatParam("reverse_duck", "Duck", 0.0f, 100.0f, 50.0f, "", 0));
         addParam(mpc::floatParam("reverse_level", "Echo Level", 0.0f, 100.0f, 0.0f, "", 0));
         addParam(mpc::choiceParam("trem_position", "Trem Position", {"Before echo", "After echo"}, 0));
+        addParam(mpc::floatParam("drive", "Drive", 0.0f, 100.0f, 0.0f, "", 0));
+        addParam(mpc::floatParam("drive_blend", "Blend", 0.0f, 100.0f, 100.0f, "", 0));
 
         // Optional built-in presets (plain values, in parameter order).
-        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f});
-        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f});
-        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f});
+        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f, 0.0f, 100.0f});
+        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f, 0.0f, 100.0f});
+        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f, 0.0f, 100.0f});
 
         // Worst-case reverse decay (.75 feedback, two-second slices), plus IR.
         info_.tailSamples = (int)std::ceil((longestSeconds + 120.0) * 96000.0);
@@ -260,7 +264,8 @@ public:
 
     bool formatValue(int index, float plainValue, std::string& out) override
     {
-        if (index == kWahSweep || index == kTremDepth || index == kReverseLevel || index == kReverseDuck)
+        if (index == kWahSweep || index == kTremDepth || index == kReverseLevel || index == kReverseDuck ||
+            index == kDrive)
         {
             // Only exact zero is Off. Even a tiny nonzero value remains visible.
             out = plainValue == 0.0f ? "Off" : plainValue < 1.0f ? "<1" : std::to_string((int)std::lround(plainValue));
@@ -337,7 +342,8 @@ public:
                               ctx.numInputs, ctx.numOutputs, ctx.numFrames,
                               get(kGain), get(kTone), get(kMix), get(kWahSensitivity), get(kWahSweep),
                               hz, depth, phase, reverseSeconds_, get(kReverseRepeats),
-                              get(kReverseDuck), get(kReverseLevel), getInt(kTremPosition));
+                              get(kReverseDuck), get(kReverseLevel), getInt(kTremPosition),
+                              get(kDrive), get(kDriveBlend));
     }
 
     // HOW TO: react instantly to a parameter change (e.g. recompute coefficients).
@@ -406,7 +412,7 @@ private:
         info.name         = "MPC Guitar";
         info.vendor       = "MPC Guitar Project";   // must match plugin.json "manufacturer"
         info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
-        info.version      = 1603;           // 1.6.3.0
+        info.version      = 1801;           // 1.8.1.0
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -444,6 +450,8 @@ static VstIntPtr guitarDispatcher(AEffect* effect, VstInt32 opcode, VstInt32 ind
         plugin->set(kReverseDuck, 50.0f);
         plugin->set(kReverseLevel, 0.0f);
         plugin->set(kTremPosition, 0.0f);
+        plugin->set(kDrive, 0.0f);
+        plugin->set(kDriveBlend, 100.0f);
     }
     return mpc::detail::dispatcher(effect, opcode, index, value, ptr, opt);
 }

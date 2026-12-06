@@ -6,14 +6,16 @@ Akai MPC standalone hardware. A thin C++ shell uses the official
 not a desktop VST SDK or a firmware modification.
 
 The effect is a zero-latency impulse-response (cabinet) convolver with an
-optional Touch Wah, tremolo and ducked reverse echo: stereo input → touch wah → convolution
+optional Touch Wah, split-band drive, tremolo and ducked reverse echo: stereo input → touch wah
+→ drive → convolution
 with the selected IR → gain → low-pass tone → tremolo → reverse echo → dry/wet mix.
-Sweep, Depth and Echo Level default to Off. Separate WAH, TREM and REVERSE pages
+Sweep, Drive, Depth and Echo Level default to Off. Separate WAH, TREM, REVERSE and DRIVE pages
 leave MAIN unchanged; tremolo Rate selects free Hz speeds or playhead-locked beat
 divisions. Reverse Time selects milliseconds or tempo-derived straight/dotted/triplet
 slice lengths, without bar alignment. Its stereo-linked input detector ducks only echoes.
 IRs are WAV files in [`plugins/MPC Guitar/irs/`](plugins/MPC%20Guitar/irs/README.md),
-embedded into the plugin at build time. There is no distortion or amp model yet.
+embedded into the plugin at build time. DRIVE clips only the highs above 250 Hz;
+there is no amp model yet.
 
 ## Requirements
 
@@ -89,7 +91,7 @@ python3 vendor/mpc-plugin-builder-sdk/tools/package.py "plugins/MPC Guitar"
 
 For the native library paths, replace `.so` with `.dylib` on macOS; on Windows,
 use `host_sim.exe` and `.dll`. The zip is written to
-`plugins/MPC Guitar/dist/mpc-guitar-1.6.3-mpc.zip`.
+`plugins/MPC Guitar/dist/mpc-guitar-1.8.1-mpc.zip`.
 
 The native VST tests also supply controlled transport inputs to verify free
 tremolo and playhead sync through tempo changes, stops, seeks and reported
@@ -154,7 +156,8 @@ Keep UID **`JGZ1`** identical in the manifest and C++. Once you start saving MPC
 projects, preserve the parameter IDs (`gain`, `tone`, `mix`, `ir`) and their order;
 append new parameters rather than inserting or renaming them. Touch Wah uses
 indices 4–5; tremolo Rate and Depth use 6–7; reverse Time, Repeats, Duck and
-Echo Level use 8–11; CHAIN's Trem Position uses 12 (`trem_position`). Legacy
+Echo Level use 8–11; CHAIN's Trem Position uses 12 (`trem_position`); DRIVE's
+Drive and Blend use 13–14 (`drive`, `drive_blend`). Legacy
 states and factory programs use Before echo; new states save either order.
 Switching uses a 10 ms wet fade down/up and clears echo tails, not a seamless
 morph. Detectors and dry audio always use original input. Existing MPC Sample
