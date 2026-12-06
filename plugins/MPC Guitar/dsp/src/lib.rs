@@ -15,7 +15,7 @@
 //! allocator, and sizes the buffers it needs (`mpc_guitar_ir_floats`,
 //! `mpc_guitar_dsp_workspace_floats`) so the shell can allocate them outside
 //! the audio thread. Processing allocates nothing.
-#![no_std]
+#![cfg_attr(all(not(test), not(feature = "harness"), panic = "abort"), no_std)]
 
 #[cfg(test)]
 extern crate std;
@@ -53,11 +53,11 @@ unsafe extern "C" {
     fn exp(value: f64) -> f64;
     fn log1p(value: f64) -> f64;
     fn tanh(value: f64) -> f64;
-    #[cfg(not(test))]
+    #[cfg(all(not(test), not(feature = "harness"), panic = "abort"))]
     fn abort() -> !;
 }
 
-#[cfg(not(test))]
+#[cfg(all(not(test), not(feature = "harness"), panic = "abort"))]
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo<'_>) -> ! {
     // Never unwind across C++. A panic is a programming error, not DSP control
@@ -68,7 +68,7 @@ fn panic(_info: &core::panic::PanicInfo<'_>) -> ! {
 // Precompiled core can retain an exception-personality reference in debug
 // builds even with panic=abort. This library never unwinds; if an unwinder
 // nevertheless enters it, terminate rather than unwinding through the C ABI.
-#[cfg(not(test))]
+#[cfg(all(not(test), not(feature = "harness"), panic = "abort"))]
 #[unsafe(no_mangle)]
 pub extern "C" fn rust_eh_personality() -> ! {
     unsafe { abort() }
@@ -1776,8 +1776,20 @@ mod tests {
             assert!(left.iter().zip(&right).all(|(l, r)| (l + r).abs() < 1e-6));
             let y = &left[22050 - 2205..];
             let w = |n: usize| core::f32::consts::TAU * hz * (n + 22050 - 2205) as f32 / 44100.0;
-            let a = y.iter().enumerate().map(|(n, v)| v * w(n).sin()).sum::<f32>() * 2.0 / 2205.0;
-            let b = y.iter().enumerate().map(|(n, v)| v * w(n).cos()).sum::<f32>() * 2.0 / 2205.0;
+            let a = y
+                .iter()
+                .enumerate()
+                .map(|(n, v)| v * w(n).sin())
+                .sum::<f32>()
+                * 2.0
+                / 2205.0;
+            let b = y
+                .iter()
+                .enumerate()
+                .map(|(n, v)| v * w(n).cos())
+                .sum::<f32>()
+                * 2.0
+                / 2205.0;
             let residual = y
                 .iter()
                 .enumerate()
@@ -1790,7 +1802,10 @@ mod tests {
         let high = distortion(1600.0, (100.0, 100.0));
         assert!(low < 0.03, "lows must stay clean at full drive: {low}");
         assert!(high > 0.2, "highs must be clipped at full drive: {high}");
-        assert!(distortion(1600.0, (100.0, 0.0)) < 0.002, "Blend 0 must not clip");
+        assert!(
+            distortion(1600.0, (100.0, 0.0)) < 0.002,
+            "Blend 0 must not clip"
+        );
         assert!(distortion(1600.0, (100.0, 50.0)) < high);
 
         let input = Lcg(41).signal(24000);
@@ -1798,9 +1813,21 @@ mod tests {
         let mut left = input.clone();
         let mut right = input.clone();
         h.drive = (80.0, 100.0);
-        h.process(None, &mut left[..12000], &mut right[..12000], &[64], (0.0, 20000.0, 100.0));
+        h.process(
+            None,
+            &mut left[..12000],
+            &mut right[..12000],
+            &[64],
+            (0.0, 20000.0, 100.0),
+        );
         h.drive = (0.0, 100.0);
-        h.process(None, &mut left[12000..], &mut right[12000..], &[64], (0.0, 20000.0, 100.0));
+        h.process(
+            None,
+            &mut left[12000..],
+            &mut right[12000..],
+            &[64],
+            (0.0, 20000.0, 100.0),
+        );
         let mut bypass = input.clone();
         let mut bypass_r = input;
         Harness::new(44100.0, 0.0, 100.0, &[]).process(
