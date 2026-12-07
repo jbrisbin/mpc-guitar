@@ -201,10 +201,51 @@ impl TouchWah {
     }
 }
 
+/// Halfband low-pass used to run the clipper at 2×. `hist[0]` is the newest
+/// sample. The cascade of up and down is a 16-sample delay at the base rate,
+/// and the low band is delayed by the same amount so the crossover still sums.
+const OS_TAPS: usize = 33;
+const OS_DELAY: usize = 16;
+const OS_COEF: [f32; OS_TAPS] = [
+    0.0,
+    -0.0216497154,
+    0.0,
+    0.0249804409,
+    0.0,
+    -0.0295223392,
+    0.0,
+    0.0360828591,
+    0.0,
+    -0.0463922474,
+    0.0,
+    0.0649491463,
+    0.0,
+    -0.108248577,
+    0.0,
+    0.324745732,
+    0.510109403,
+    0.324745732,
+    0.0,
+    -0.108248577,
+    0.0,
+    0.0649491463,
+    0.0,
+    -0.0463922474,
+    0.0,
+    0.0360828591,
+    0.0,
+    -0.0295223392,
+    0.0,
+    0.0249804409,
+    0.0,
+    -0.0216497154,
+    0.0,
+];
+
 /// Split-band overdrive before the cab. A 250 Hz Linkwitz-Riley (4th-order)
-/// crossover leaves the low band clean; only the high band is soft clipped,
-/// then both bands enter the cab together. Blend moves between the clean and
-/// driven high band. Drive Off fades back to the untouched input (exact bypass).
+/// crossover leaves the low band clean; only the high band is soft clipped at
+/// 2×, then both bands enter the cab together. Blend moves between the clean
+/// and driven high band. Drive Off fades back to the untouched input (exact bypass).
 #[repr(C)]
 struct Drive {
     /// TPT SVF coefficients (Butterworth, k = sqrt 2), shared by all stages.
@@ -213,6 +254,17 @@ struct Drive {
     integrators: [[[f32; 2]; 3]; 2],
     /// Antiderivative anti-aliasing: previous clipper input and log-cosh value.
     previous: [[f64; 2]; 2],
+    /// 2× halfband histories. Index 0 is the newest sample.
+    up: [[f32; OS_TAPS]; 2],
+    down: [[f32; OS_TAPS]; 2],
+    /// Matched delay so the clean bands line up with the oversampled clipper.
+    low_z: [[f32; OS_DELAY]; 2],
+    high_z: [[f32; OS_DELAY]; 2],
+    delay_i: usize,
+    /// One-pole low-pass state for the 15 Hz DC block on the clipper output.
+    dc_lp: [f32; 2],
+    dc_a: f32,
+    os_live: bool,
     gain: f32,
     norm: f32,
     blend: f32,
@@ -238,16 +290,28 @@ impl Drive {
         let a1 = 1.0 / (1.0 + g * (g + core::f32::consts::SQRT_2));
         self.a = [a1, g * a1, g * g * a1];
         self.smoothing = 1.0 - unsafe { expf(-1.0 / (0.010 * sample_rate)) };
+        self.dc_a = 1.0 - unsafe { expf(-2.0 * core::f32::consts::PI * 15.0 / sample_rate) };
     }
 
     fn reset(&mut self) {
         self.integrators = [[[0.0; 2]; 3]; 2];
         self.previous = [[0.0; 2]; 2]; // log_cosh(0) = 0
+        self.clear_oversample();
         let (gain, norm) = Self::targets(0.0);
         self.gain = gain;
         self.norm = norm;
         self.blend = 0.0;
         self.engaged = 0.0;
+    }
+
+    fn clear_oversample(&mut self) {
+        self.up = [[0.0; OS_TAPS]; 2];
+        self.down = [[0.0; OS_TAPS]; 2];
+        self.low_z = [[0.0; OS_DELAY]; 2];
+        self.high_z = [[0.0; OS_DELAY]; 2];
+        self.delay_i = 0;
+        self.dc_lp = [0.0; 2];
+        self.os_live = false;
     }
 
     /// Clipper pre-gain (Drive 0..100 = 0..40 dB) and its output scale.
@@ -276,34 +340,87 @@ impl Drive {
         if !on && self.engaged < 1.0e-7 {
             self.engaged = 0.0;
         }
+        if self.engaged == 0.0 && self.os_live {
+            self.clear_oversample();
+        }
         let mut output = input;
+        let delay_i = self.delay_i;
         for channel in 0..2 {
             // Keep the filters running while bypassed, so engaging Drive starts
-            // without a filter transient. The clipper's log-cosh is skipped
-            // until needed (NaN marks it stale) to save CPU while Off.
+            // without a filter transient. The clipper is skipped until needed
+            // (NaN marks its antiderivative stale) to save CPU while Off.
             let state = &mut self.integrators[channel];
             let (low, high) = Self::svf(self.a, &mut state[0], input[channel]);
             let low = Self::svf(self.a, &mut state[1], low).0;
             let high = Self::svf(self.a, &mut state[2], high).1;
-            let x = (high * self.gain) as f64;
             if self.engaged == 0.0 {
-                self.previous[channel] = [x, f64::NAN];
+                self.previous[channel] = [(high * self.gain) as f64, f64::NAN];
                 continue;
             }
-            let [px, pf] = self.previous[channel];
-            let f = log_cosh(x);
-            let clipped = if (x - px).abs() < 1.0e-6 {
-                unsafe { tanh(0.5 * (x + px)) }
-            } else {
-                let pf = if pf.is_nan() { log_cosh(px) } else { pf };
-                (f - pf) / (x - px)
-            };
-            self.previous[channel] = [x, f];
-            let driven = clipped as f32 * self.norm;
-            let split = low + high + self.blend * (driven - high);
+            self.os_live = true;
+            let clipped = self.oversample_clip(channel, high);
+            let driven = self.dc_block(channel, clipped);
+            let low_d = Self::delay_at(&mut self.low_z[channel], delay_i, low);
+            let high_d = Self::delay_at(&mut self.high_z[channel], delay_i, high);
+            let split = low_d + high_d + self.blend * (driven - high_d);
             output[channel] += self.engaged * (split - input[channel]);
         }
+        if self.engaged != 0.0 {
+            self.delay_i = (delay_i + 1) % OS_DELAY;
+        }
         output
+    }
+
+    /// One-pole high-pass at 15 Hz. Removes clipper DC and leaves the lows,
+    /// which never enter this function, alone.
+    fn dc_block(&mut self, channel: usize, x: f32) -> f32 {
+        let y = self.dc_lp[channel] + self.dc_a * (x - self.dc_lp[channel]);
+        self.dc_lp[channel] = kill_denormal(y);
+        x - self.dc_lp[channel]
+    }
+
+    /// Halfband upsample, ADAA tanh at 2×, halfband downsample. The result is
+    /// delayed by `OS_DELAY` base-rate samples and scaled by `norm`.
+    fn oversample_clip(&mut self, channel: usize, high: f32) -> f32 {
+        let gain = self.gain;
+        let even = Self::push_fir(&mut self.up[channel], high) * 2.0 * gain;
+        let odd = Self::push_fir(&mut self.up[channel], 0.0) * 2.0 * gain;
+        let even = self.clip_adaa(channel, even as f64);
+        let odd = self.clip_adaa(channel, odd as f64);
+        let y = Self::push_fir(&mut self.down[channel], even);
+        let _ = Self::push_fir(&mut self.down[channel], odd);
+        y * self.norm
+    }
+
+    fn clip_adaa(&mut self, channel: usize, x: f64) -> f32 {
+        let [px, pf] = self.previous[channel];
+        let f = log_cosh(x);
+        let clipped = if (x - px).abs() < 1.0e-6 {
+            unsafe { tanh(0.5 * (x + px)) }
+        } else {
+            let pf = if pf.is_nan() { log_cosh(px) } else { pf };
+            (f - pf) / (x - px)
+        };
+        self.previous[channel] = [x, f];
+        clipped as f32
+    }
+
+    fn push_fir(hist: &mut [f32; OS_TAPS], sample: f32) -> f32 {
+        for i in (1..OS_TAPS).rev() {
+            hist[i] = hist[i - 1];
+        }
+        hist[0] = sample;
+        let mut acc = 0.0;
+        for i in 0..OS_TAPS {
+            acc += hist[i] * OS_COEF[i];
+        }
+        acc
+    }
+
+    fn delay_at(z: &mut [f32; OS_DELAY], index: usize, sample: f32) -> f32 {
+        let y = z[index];
+        z[index] = sample;
+        y
     }
 }
 
@@ -465,6 +582,41 @@ impl ReverseEcho {
     }
 }
 
+/// Frequency-domain accumulator for the next cabinet tail. Partitions q ≥ 1
+/// are mixed across the 128 samples before that tail is needed; q = 0, which
+/// needs the newest spectrum, is added on the partition boundary. The played
+/// tail matches a full `compute_tail` when the IR has not just changed.
+#[repr(C)]
+struct TailPrep {
+    acc: [Complex; FFT_SIZE],
+    next_q: u16,
+    parts: u16,
+    ir: *const f32,
+    active: bool,
+}
+
+impl TailPrep {
+    fn begin(&mut self, ir: &MpcGuitarIr, slots: usize) {
+        self.acc = [Complex::ZERO; FFT_SIZE];
+        let parts = (ir.partitions.max(0) as usize).min(slots);
+        self.parts = parts as u16;
+        self.next_q = 1;
+        self.ir = ir.data;
+        self.active = true;
+    }
+
+    fn ready(&self, ir: &MpcGuitarIr) -> bool {
+        self.active && self.ir == ir.data && self.next_q >= self.parts
+    }
+
+    fn clear(&mut self) {
+        self.active = false;
+        self.next_q = 0;
+        self.parts = 0;
+        self.ir = core::ptr::null();
+    }
+}
+
 /// DSP state. The C++ shell reserves `STATE_BYTES` of aligned storage for it
 /// and never looks inside; only Rust interprets the layout.
 #[repr(C)]
@@ -515,6 +667,8 @@ pub struct MpcGuitarDsp {
     previous_tail: [Complex; PARTITION],
     scratch: [Complex; FFT_SIZE],
     fft: Fft,
+    /// Work for the tail that will play on the next partition.
+    prep: TailPrep,
 }
 
 impl MpcGuitarDsp {
@@ -530,6 +684,7 @@ impl MpcGuitarDsp {
         self.previous_block = [Complex::ZERO; PARTITION];
         self.tail = [Complex::ZERO; PARTITION];
         self.previous_tail = [Complex::ZERO; PARTITION];
+        self.prep.clear();
         if self.fdl_slots > 0 {
             unsafe { core::ptr::write_bytes(self.fdl, 0, self.fdl_slots) };
         }
@@ -565,6 +720,9 @@ impl MpcGuitarDsp {
         }
 
         self.block[p] = Complex::new(input[0], input[1]);
+        // Finish every precomputable tail partition before the boundary, which
+        // only has to fold in the spectrum completed on this sample.
+        self.spread_tail(PARTITION - p);
         self.position += 1;
         if self.position == PARTITION {
             self.position = 0;
@@ -574,28 +732,81 @@ impl MpcGuitarDsp {
     }
 
     /// A full partition of input is available: transform it, push it into the
-    /// FDL, and compute the FFT tail for the next partition.
+    /// FDL, and finish the FFT tail for the next partition.
     fn partition_boundary(&mut self, requested: &MpcGuitarIr) {
         // Overlap-save input: previous partition followed by the new one.
         self.scratch[..PARTITION].copy_from_slice(&self.previous_block);
         self.scratch[PARTITION..].copy_from_slice(&self.block);
         self.previous_block = self.block;
         self.fft.forward(&mut self.scratch);
-        if self.fdl_slots > 0 {
-            self.fdl_head = (self.fdl_head + 1) % self.fdl_slots;
-            unsafe { *self.fdl.add(self.fdl_head) = self.scratch };
-        }
 
-        if self.fade == 0 && requested.data != self.current.data {
+        let latched = self.fade == 0 && requested.data != self.current.data;
+        if latched {
             self.previous = self.current;
             self.current = *requested;
             self.fade = FADE_SAMPLES;
         }
-        let current = self.current;
-        self.compute_tail(&current, false);
-        if self.fade > 0 {
-            let previous = self.previous;
-            self.compute_tail(&previous, true);
+        // The spread accumulator used the IR from before this boundary. An IR
+        // change or an in-progress crossfade recomputes the tail in one go.
+        let spread = !latched && self.fade == 0 && self.prep.ready(&self.current);
+        if spread {
+            if self.prep.parts > 0 {
+                let h = self.current.spectrum(0);
+                mac_spectrum(&mut self.prep.acc, &self.scratch, h);
+            }
+            self.push_spectrum();
+            self.write_prep_tail();
+        } else {
+            self.push_spectrum();
+            let current = self.current;
+            self.compute_tail(&current, false);
+            if self.fade > 0 {
+                let previous = self.previous;
+                self.compute_tail(&previous, true);
+            }
+        }
+        if self.fade == 0 {
+            self.prep.begin(&self.current, self.fdl_slots);
+        } else {
+            self.prep.clear();
+        }
+    }
+
+    fn push_spectrum(&mut self) {
+        if self.fdl_slots > 0 {
+            self.fdl_head = (self.fdl_head + 1) % self.fdl_slots;
+            unsafe { *self.fdl.add(self.fdl_head) = self.scratch };
+        }
+    }
+
+    fn write_prep_tail(&mut self) {
+        if self.prep.parts == 0 {
+            self.tail = [Complex::ZERO; PARTITION];
+            return;
+        }
+        self.scratch = self.prep.acc;
+        self.fft.inverse_unscaled(&mut self.scratch);
+        self.tail.copy_from_slice(&self.scratch[PARTITION..]);
+    }
+
+    /// Mix IR partitions that do not need the spectrum still being recorded.
+    fn spread_tail(&mut self, samples_left: usize) {
+        if !self.prep.active || self.fdl_slots == 0 || self.prep.next_q >= self.prep.parts {
+            return;
+        }
+        let ir = self.current;
+        let left = (self.prep.parts - self.prep.next_q) as usize;
+        let n = left.div_ceil(samples_left.max(1));
+        let head = self.fdl_head;
+        let slots = self.fdl_slots;
+        let fdl = self.fdl;
+        for _ in 0..n {
+            let q = self.prep.next_q as usize;
+            let slot = (head + slots - (q - 1)) % slots;
+            let input = unsafe { &*fdl.add(slot) };
+            let h = ir.spectrum(q);
+            mac_spectrum(&mut self.prep.acc, input, h);
+            self.prep.next_q += 1;
         }
     }
 
@@ -608,10 +819,7 @@ impl MpcGuitarDsp {
             // spectrum from q partitions ago.
             let slot = (self.fdl_head + self.fdl_slots - q) % self.fdl_slots;
             let input = unsafe { &*self.fdl.add(slot) };
-            let h = ir.spectrum(q);
-            for ((a, x), h) in acc.iter_mut().zip(input.iter()).zip(h.iter()) {
-                *a += *x * *h;
-            }
+            mac_spectrum(acc, input, ir.spectrum(q));
         }
         let out = if into_previous {
             &mut self.previous_tail
@@ -625,6 +833,16 @@ impl MpcGuitarDsp {
         self.fft.inverse_unscaled(acc);
         // The 1/N scale is folded into the IR spectra.
         out.copy_from_slice(&acc[PARTITION..]);
+    }
+}
+
+fn mac_spectrum(
+    acc: &mut [Complex; FFT_SIZE],
+    input: &[Complex; FFT_SIZE],
+    h: &[Complex; FFT_SIZE],
+) {
+    for ((a, x), h) in acc.iter_mut().zip(input.iter()).zip(h.iter()) {
+        *a += *x * *h;
     }
 }
 
@@ -1229,10 +1447,21 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
             };
         }
         if state.trem_after != trem_after {
-            state.routing_gain = (state.routing_gain - routing_step).max(0.0);
-            if state.routing_gain == 0.0 {
+            // Echo Level Off and Depth Off have nothing audible to discard, so
+            // the order can change without the 10 ms mute. A sounding tremolo
+            // or echo still fades out, clears the reverse history, and fades in.
+            let echo_idle = state.reverse.level == 0.0;
+            let trem_idle = trem_depth == 0.0 && (state.trem_gain - 1.0).abs() < 1.0e-6;
+            if echo_idle && trem_idle {
                 state.reverse.clear_history();
                 state.trem_after = trem_after;
+                state.routing_gain = 1.0;
+            } else {
+                state.routing_gain = (state.routing_gain - routing_step).max(0.0);
+                if state.routing_gain == 0.0 {
+                    state.reverse.clear_history();
+                    state.trem_after = trem_after;
+                }
             }
         } else {
             state.routing_gain = (state.routing_gain + routing_step).min(1.0);
@@ -1517,7 +1746,9 @@ mod tests {
     #[test]
     fn convolution_matches_direct_form_with_zero_latency() {
         let mut rng = Lcg(42);
-        for length in [1, 5, 127, 128, 129, 255, 256, 257, 1000, 3001] {
+        // 8192 taps is many FFT partitions, so the tail is the spread
+        // accumulator rather than a single boundary multiply.
+        for length in [1, 5, 127, 128, 129, 255, 256, 257, 1000, 3001, 8192] {
             let ir = rng.signal(length);
             let mut h = Harness::new(48000.0, 0.0, 100.0, core::slice::from_ref(&ir));
             let left = rng.signal(2000);
@@ -2118,6 +2349,95 @@ mod tests {
             );
         }
         assert_eq!(mxcsr & 0x8040, 0x8040, "mxcsr {mxcsr:#x} missing FTZ/DAZ");
+    }
+
+    #[test]
+    fn drive_removes_clipper_dc_and_keeps_exact_bypass() {
+        let sr = 48_000.0_f32;
+        let mut h = Harness::new(sr, 0.0, 100.0, &[]);
+        h.drive = (100.0, 100.0);
+        let mut left: Vec<f32> = (0..sr as usize)
+            .map(|i| {
+                let w = 2.0 * std::f64::consts::PI * 400.0 * i as f64 / f64::from(sr);
+                (0.30 * w.sin() + 0.12 * (2.0 * w).sin()) as f32
+            })
+            .collect();
+        let mut right = left.clone();
+        h.process(None, &mut left, &mut right, &[128], (0.0, 20_000.0, 100.0));
+        // 400 Hz at 48 kHz is 120 samples/cycle. An integer cycle count so the
+        // mean is the real DC, not a leftover fraction of the waveform.
+        let tail = &left[left.len() - 120 * 80..];
+        let mean = tail.iter().map(|v| f64::from(*v)).sum::<f64>() / tail.len() as f64;
+        let rms =
+            (tail.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / tail.len() as f64).sqrt();
+        assert!(
+            mean.abs() / rms < 1.0e-3,
+            "clipper DC is {:.1} dB under the signal",
+            20.0 * (mean.abs() / rms).log10()
+        );
+    }
+
+    #[test]
+    fn idle_trem_position_does_not_mute_but_a_live_echo_still_fades() {
+        let sr = 48_000.0_f32;
+        let n = sr as usize;
+        let half = n / 2;
+        let run = |level: f32, prepare_echo: bool| {
+            let mut h = Harness::new(sr, 0.0, 100.0, &[]);
+            let mut ring = vec![0.0_f32; (4.0 * sr) as usize * 2 + 8];
+            if prepare_echo {
+                unsafe {
+                    mpc_guitar_reverse_prepare(
+                        &mut *h.state,
+                        ring.as_mut_ptr(),
+                        (ring.len() / 2) as i32,
+                    );
+                }
+            }
+            let mut left = vec![0.5_f32; n];
+            let mut right = vec![0.5_f32; n];
+            for (range, trem_after) in [(0..half, 0), (half..n, 1)] {
+                let l = left[range.clone()].as_mut_ptr();
+                let r = right[range.clone()].as_mut_ptr();
+                let inputs = [l as *const f32, r as *const f32];
+                let outputs = [l, r];
+                unsafe {
+                    mpc_guitar_dsp_process(
+                        &mut *h.state,
+                        core::ptr::null(),
+                        inputs.as_ptr(),
+                        outputs.as_ptr(),
+                        2,
+                        2,
+                        (range.end - range.start) as i32,
+                        0.0,
+                        20_000.0,
+                        100.0,
+                        50.0,
+                        0.0,
+                        2.0,
+                        0.0,
+                        -1.0,
+                        0.45,
+                        35.0,
+                        0.0,
+                        level,
+                        trem_after,
+                        0.0,
+                        100.0,
+                    );
+                }
+            }
+            let _ = ring;
+            left[half - 2_000..half + 8_000]
+                .iter()
+                .copied()
+                .fold(f32::MAX, f32::min)
+        };
+        let idle = run(0.0, false);
+        assert!(idle > 0.45, "idle order change dipped to {idle}");
+        let live = run(80.0, true);
+        assert!(live < 0.05, "a sounding echo should still mute, min {live}");
     }
 
     #[test]

@@ -1163,9 +1163,10 @@ fn cpu(report: &mut Report, csv: &Path, plots: &Path) {
     );
     push_cpu(report, &mut rows, "cab_1s", long);
 
-    let (spike_med, spike_max) = block_spike(sr);
+    let (spike_med, spike_max, spike_p99) = block_spike(sr);
     report.add("cpu.cab_1s.block32_median_us", format!("{:.2}", spike_med));
     report.add("cpu.cab_1s.block32_max_us", format!("{:.2}", spike_max));
+    report.add("cpu.cab_1s.block32_p99_us", format!("{:.2}", spike_p99));
     report.add(
         "cpu.cab_1s.block_max_over_median",
         format!(
@@ -1520,7 +1521,21 @@ fn bench_after_impulse(sr: f32, n: usize) -> (f64, f64) {
     (ns, ns * f64::from(sr) / 1e9 * 100.0)
 }
 
-fn block_spike(sr: f32) -> (f64, f64) {
+/// Median block time, the pass maximum, and the 99th percentile.
+///
+/// Five one-second passes are timed and the pass whose maximum sits in the
+/// middle of those five is kept. A single preempted block used to set the
+/// maximum; a spike that is really there on every pass still does.
+fn block_spike(sr: f32) -> (f64, f64, f64) {
+    let mut passes = Vec::with_capacity(5);
+    for _ in 0..5 {
+        passes.push(block_spike_once(sr));
+    }
+    passes.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+    passes[passes.len() / 2]
+}
+
+fn block_spike_once(sr: f32) -> (f64, f64, f64) {
     let mut engine = Engine::new(sr);
     let index = engine.load_ir(&signals::synthetic_cab(sr as usize, sr, 2), sr);
     engine.block = 32;
@@ -1552,7 +1567,8 @@ fn block_spike(sr: f32) -> (f64, f64) {
     times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let median = times[times.len() / 2];
     let max = times.last().copied().unwrap_or(0.0);
-    (median, max)
+    let p99 = times[times.len() * 99 / 100];
+    (median, max, p99)
 }
 
 fn push_cpu(report: &mut Report, rows: &mut Vec<(String, f64)>, name: &str, sample: (f64, f64)) {

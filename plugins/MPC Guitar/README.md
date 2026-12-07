@@ -76,9 +76,11 @@ Open **DRIVE** on the fifth function key. Screen mode Q-Links 13–14 control
 chugs stay tight while the chord crunches.
 
 A fixed 250 Hz Linkwitz-Riley (4th-order) crossover splits the signal after
-the Touch Wah. The low band stays clean; the high band passes through an
-anti-aliased (first-order antiderivative) tanh soft clipper with up to 40 dB of
-pre-gain. Blend mixes driven and clean highs, then both bands enter the
+the Touch Wah. The low band stays clean; the high band passes through a
+2× oversampled, anti-aliased tanh soft clipper with up to 40 dB of
+pre-gain. A 15 Hz high-pass on the clipper output removes the offset of an
+asymmetric clip; the clean low band is not filtered. Blend mixes driven and
+clean highs, then both bands enter the
 selected cab together, so the cab voices the whole sound. With Cab Direct the
 drive is heard unvoiced. Output is level-compensated around a moderate pick
 level, so turning up Drive mostly adds grit; very hard or very soft playing
@@ -150,12 +152,14 @@ Global Mix always blends the entire wet result with untouched input. With
 Depth Off, or with Echo Level Off and no audible echoes, settled orders sound
 the same; order is most useful with both effects audible.
 
-Treat order as a **setup choice**, not a seamless performance morph. A running
-change fades only the wet output down over 10 ms, clears reverse history at
-silence, swaps order, then fades up over 10 ms. The dry contribution never
-fades and detector/tremolo timing state is retained. Rapid requests can reverse
-the fade before the swap. Changing order discards old tails even at Depth Off;
-avoid automating it for rhythmic effects. Saved routes start directly on load.
+Treat order as a **setup choice**. When Depth is off and the echo is idle
+(Echo Level off, nothing still ringing), the order changes immediately. When
+tremolo or echo can still be heard, a running change fades only the wet output
+down over 10 ms, clears reverse history at silence, swaps order, then fades up
+over 10 ms. The dry contribution never fades and detector/tremolo timing state
+is retained. Rapid requests can reverse the fade before the swap. Changing
+order while an echo is ringing discards old tails even at Depth Off; avoid
+automating it for rhythmic effects. Saved routes start directly on load.
 
 Parameter **12**, ID **`trem_position`**, is appended; all original indices,
 UID and hardware assignments remain unchanged. Old projects, including 1.5.0
