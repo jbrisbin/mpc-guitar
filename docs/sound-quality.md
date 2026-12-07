@@ -1,6 +1,6 @@
 # MPC Guitar sound quality
 
-This is an audit of the DSP, plus an offline harness that measures it. Items 1–4 below are now implemented. Items 5–8 are not. Plugin UID `JGZ1`, parameter order, and parameter IDs are unchanged. Figures marked **before** are the original audit on this host. Figures marked **after** are the same harness after items 1–4.
+This is an audit of the DSP, plus an offline harness that measures it. Items 1–8 below are implemented. Plugin UID `JGZ1`, parameter order, and parameter IDs are unchanged. The audit sections are the measurements that motivated the work. Figures in the implemented tables were taken on this Intel Xeon with the same harness. Before figures for items 5–8 are the quick-win code (items 1–4). The cabinet block peak is the middle of five one-second passes, so one stalled block does not set it.
 
 The chain, from `dsp/src/lib.rs`, is:
 
@@ -54,11 +54,33 @@ Warm (2.5 kHz) is still −2.972 dB at 2.5 kHz and Dark (800 Hz) is still −3.0
 3. A held Tone still uses one coefficient for the block, so it matches the old one-pole. While Tone is moving, the cutoff advances by the per-sample slope of the last two host values, which is what a block-rate sweep was already doing. A jump that does not continue that slope eases to the new cutoff over the block and does not run past it. The 512-sample figure only improves by 6 dB because the first block has no slope yet; after that the sweep matches a per-sample update, which is why the one-second ramp improves by 23 dB.
 4. Tone at 20 kHz (the Tone 100 maximum) bypasses the one-pole at 44.1, 48, and 96 kHz. The filter state tracks the input so turning Tone down does not step.
 
+## Implemented drive, routing, and cabinet
+
+| Item | Before | After |
+| --- | --- | --- |
+| 5. Clipper DC vs driven RMS | −19.62 dB | **−150.68 dB** |
+| 5. 80 Hz THD at 44.1 / 48 / 96 kHz | 0.081% / 0.097% / 0.097% | **0.081% / 0.097% / 0.097%** |
+| 5. Crossover magnitude error, Blend 0 | 0.108 dB | **0.102 dB** |
+| 6. Trem Position dip, Depth Off and Echo Level Off | min 0, under 95% for 19.00 ms | **min 0.50, under 95% for 0.00 ms** |
+| 7. 1 s cabinet, 32-sample block median / peak | 2.60 µs / 63.66 µs | **13.60 µs / 27.78 µs** |
+| 7. Peak / median, and 99th percentile | 24.53×, p99 51.00 µs | **2.04×, p99 17.72 µs** |
+| 7. 1 s cabinet average | 438.5 ns/sample (2.11%) | **431.8 ns/sample (2.07%)** |
+| 8. 6 kHz at 44.1 kHz, folded 5th at 14.1 kHz | −40.8 dB (22.6 dB below the fundamental) | **−62.4 dB (44.5 dB below)** |
+| 8. Drive 100 CPU | 142.5 ns/sample (0.68%) | **239.1 ns/sample (1.15%)** |
+| 8. Direct, every bypass | 88.8 ns/sample (0.43%) | **88.8 ns/sample (0.43%)** |
+| 8. Drive 100 chord RMS vs dry | +7.31 dB | **+7.47 dB** |
+| 8. Reported latency (`sanity.direct_peak_sample`) | 0 | **0** |
+
+5. A one-pole high-pass at 15 Hz follows the downsampled clipper only. The clean low band never enters it. Drive Off still returns the input exactly and clears the oversampling state once the engage fade reaches zero.
+6. Trem Position changes immediately when Echo Level has settled at 0, Depth is 0, and the tremolo gain is already 1. Repeats may stay at the factory default. A sounding echo still fades out for 10 ms, clears the reverse history, and fades back in.
+7. IR partitions that do not need the spectrum still being recorded are multiplied across the 128 samples of the partition. The new spectrum, one multiply, and the FFT pair stay on the boundary, because the next tail sample is due on the next call. An IR change or a crossfade still computes the tail in one go, so the switch stays inside the existing 1e−4 test. An 8192-tap IR matches direct-form convolution to that tolerance. Average cost is unchanged. The median block rose because every block now does its share, and the peak fell from 64 µs to 28 µs.
+8. The high band is halfband-upsampled, clipped with the same ADAA tanh at 2×, and halfband-downsampled. The 33-tap linear-phase halfband has a 16-sample delay at the base rate. While Drive is engaged, the clean low and clean high are delayed by those same 16 samples, so the crossover magnitude stays within 0.10 dB and the host-reported latency stays 0. Group delay at 250 Hz moved from 1.81 ms to 2.15 ms, which is that alignment on top of the crossover. Drive Off does not delay. The 2× path costs about 97 ns/sample on this Xeon (0.68% → 1.15% of 48 kHz realtime). A 1 second cabinet is still the expensive path, at 2.1%.
+
 ## What already holds up
 
 - Mix at 0% is bit-exact dry at block sizes 1, 32, 128 and 512. Constant parameters are bit-exact across those block sizes (`sanity.*` in the report).
 - Direct (no cabinet) latency is 0 samples. Cabinet onsets follow the IR itself.
-- The 250 Hz crossover, with Drive just engaged and Blend at 0, stays within **0.11 dB** of Drive Off from 40 Hz to 12 kHz. Group delay at 250 Hz is **1.81 ms**. Lows at full drive stay clean: 80 Hz THD is **0.10%** at 48 kHz.
+- The 250 Hz crossover, with Drive just engaged and Blend at 0, stays within **0.10 dB** of Drive Off from 40 Hz to 12 kHz. Group delay at 250 Hz is **2.15 ms** while Drive is engaged. Lows at full drive stay clean: 80 Hz THD is **0.10%** at 48 kHz.
 - Factory cabinets sit within **0.05 dB** of Direct across 80 Hz–8 kHz at 44.1, 48 and 96 kHz. The resampler rejects a 30 kHz image by **86 dB** and passes 1 kHz within **0.01 dB**.
 - Reverse grain boundaries are smooth (step ratio **1.00**). Tremolo's cosine has no extra step (ratio **0.98–1.00**). Ducking a burst cuts the echo **20 dB** while the note is held.
 - Wah, drive, tremolo and echo each return to an exact bypass. The wah uses a TPT state-variable filter, which is the stable choice under a moving cutoff.
@@ -108,7 +130,7 @@ Sweep Off returns to the input exactly, and the filters keep running, so engagin
 
 ## Drive
 
-The crossover is a fixed 250 Hz Linkwitz-Riley pair of TPT Butterworth sections (`lib.rs` 223, 260–267, 284–287). Only the high band is soft-clipped, with first-order antiderivative anti-aliasing of `tanh` (`lib.rs` 229–232, 294–304). There is no oversampling. Blend and the engage fade are 10 ms. Drive Off is an exact bypass; the filters keep running so the engage is click-free.
+The crossover is a fixed 250 Hz Linkwitz-Riley pair of TPT Butterworth sections. Only the high band is soft-clipped, with first-order antiderivative anti-aliasing of `tanh`. Before items 5 and 8 there was no oversampling and no high-pass after the clipper. Blend and the engage fade are 10 ms. Drive Off is an exact bypass; the filters keep running so the engage is click-free. The numbers in this section are that earlier circuit.
 
 | Test, Drive 100, Blend 100 | 44.1 kHz | 48 kHz | 96 kHz |
 | --- | --- | --- | --- |
@@ -176,13 +198,13 @@ Echo Level Off adds nothing to the output. The ring is still read and written on
 
 ## CHAIN and Trem Position
 
-Changing `trem_after` fades the wet path to zero over 10 ms, clears the reverse history, swaps the order, and fades back up over 10 ms (`lib.rs` 1007, 1069–1077, 1128–1130). Dry is not faded. Detectors keep their state.
+Before item 6, changing `trem_after` faded the wet path to zero over 10 ms, cleared the reverse history, swapped the order, and faded back up over 10 ms. Dry is not faded. Detectors keep their state. Item 6 skips that fade when tremolo and echo are both idle.
 
-With Depth Off, Echo Level Off and Mix 100%, a DC tone still fell to **0** and stayed under 95% of its level for **19.0 ms**. Flipping Trem Position on the default full-wet sound is a short mute even when neither effect is audible. The clear is what makes the two orders safe to swap; it is also what forces the mute.
+With Depth Off, Echo Level Off and Mix 100%, that earlier fade took a DC tone to **0** and held it under 95% of its level for **19.0 ms**. The clear is what makes the two orders safe to swap when an echo is still ringing; it is also what forced the mute. After item 6 the same idle case stays at 0.50.
 
 ## CPU
 
-Per-sample cost at 48 kHz, block size 128, noise at amplitude 0.2, best of three, on this Xeon. "Percent" is percent of 48 kHz realtime on that CPU.
+Per-sample cost at 48 kHz, block size 128, noise at amplitude 0.2, best of three, on this Xeon, from the original audit. "Percent" is percent of 48 kHz realtime on that CPU. Current Drive and cabinet figures are in the implemented table.
 
 | Path | ns/sample | Percent of realtime |
 | --- | --- | --- |
@@ -195,7 +217,7 @@ Per-sample cost at 48 kHz, block size 128, noise at amplitude 0.2, best of three
 
 Sweep and Echo Level do not add cost, because the wah filters, the drive crossover and the reverse reader already run at bypass. Drive's `f64` `log`/`tanh` is the extra 0.3% on this host. A 1 second IR is about 5× Direct.
 
-Inside that 1 second IR, host blocks of 32 samples have a median of 2.4 µs and a maximum of **70 µs, 29× the median**. The FFT tail is computed on the partition boundary (`lib.rs` 558–588), so one block in four does the whole multiply. Average load and deadline misses are different problems; the spike is the one that drops audio.
+Before item 7, host blocks of 32 samples on a 1 second IR had a median of 2.6 µs and a maximum of **64 µs, 25× the median** (the original audit's single pass read 2.4 µs and 70 µs, 29×). The whole FFT tail ran on the partition boundary, so one block in four did the multiply. Average load and deadline misses are different problems; the spike is the one that drops audio. Item 7 spreads that multiply. The current figures are in the implemented table.
 
 Silence from a zero state cost 107 ns/sample. The same silence after a single full-scale impulse, with Sweep and Drive engaged so the filters ring down, cost **2580 ns/sample, 24× cold**, with flush-to-zero off. After item 1 the same ratio is **1.01×**.
 
@@ -209,14 +231,14 @@ Each item keeps UID `JGZ1` and the existing parameter IDs and order. None of the
 | 2 | **Done.** Gain and Mix are a 10 ms one-pole and snap within 1e−7 | The ride matches at 44.1 and 96 kHz. A held knob is exact | None | `smooth.gain_ms.*` are 10.0 ms | Static patches unchanged. Fast rides at 96 kHz are slower than before |
 | 3 | **Done.** A moving Tone follows the per-sample slope of the last two host values. A jump eases across the block and stops on the new cutoff | Block-rate Tone moves no longer step the coefficient. A fixed Tone is the original one-pole | A coefficient update only while Tone is moving | 150 ms at 128 samples −47.7 → **−62.1 dB**; at 512 samples −35.1 → **−41.4 dB**; 1 s at 128 samples −53.4 → **−76.3 dB** | Fixed Tone unchanged. A sweep follows the knob instead of stepping |
 | 4 | **Done.** The one-pole is bypassed at 20 kHz | Tone 100 is flat through 15 kHz at 44.1, 48, and 96 kHz | The one-pole is out of the chain at Tone 100 | `tone.mag_db.*.20000.*` is 0.00 dB. Warm −2.972 dB and Dark −3.006 dB are unchanged | **Tone 100 / Clean is slightly brighter.** Warm and Dark stay |
-| 5 | One-pole high-pass, around 15 Hz, on the clipper output only, before it sums with the clean lows | Removes the drive offset measured at −20 dB versus the signal. Low notes stay in the clean band | One one-pole while Drive is on | `drive.dc_vs_rms_db` drops below −60. `drive.thd.low.*` stays under 0.2%. `xover.dev_db_max` stays under 0.2 | **Driven tones lose the thump.** Drive Off is untouched |
-| 6 | When Depth is off and the echo has settled at level 0, change Trem Position without the 10 ms mute. Keep the fade and the history clear whenever echo or tremolo can still be heard | The 19 ms hole goes away on a dry chain. Swapping while an echo is ringing stays click-free | None | `route.below_95_ms` near 0 in the idle case. A follow-up case with Echo Level up still dips and comes back without a leftover tail | **The switch itself changes** when both effects are idle. The saved order value does not |
-| 7 | Spread `compute_tail` across the 128 samples of the partition instead of doing it on the boundary sample | Same cabinet, fewer dropouts on long IRs. The heavy block was 29× the median | Same average, lower peak | `cpu.cab_1s.block_max_over_median` falls under about 3. A null of the cabinet impulse against today's convolver stays inside the existing 1e−4 test | Unchanged if the multiply is the same. Keep `PARTITION` so latency stays 0 |
-| 8 | Run the high-band `tanh` at 2×, with a minimum-phase or IIR halfband so the insert does not grow a delay. ADAA can stay as a second layer or be replaced once the images are gone | The 14.1 kHz fold on a 6 kHz note at 44.1 kHz (23 dB down) moves out of the audible band. Drive Off and the clean lows stay as they are | Drive went from 0.45% to 0.71% of this Xeon when ADAA turned on. 2× on the high band costs more than that and remains small next to a 1 s cabinet (2.2%) | `drive_spectrum_44100.csv`: the 14 kHz peak drops by 20 dB or more. `drive.thd.low.*` stays under 0.2%. `sanity.direct_peak_sample` stays 0 | **Driven highs change** (less fizz, same grit in band). A linear-phase downsampler would also add latency; that would be a behaviour change beyond the tone, so keep the oversampled path at 0 samples |
+| 5 | **Done.** One-pole high-pass at 15 Hz on the clipper output only | The −19.6 dB offset is gone (−150.7 dB). Low notes stay in the clean band | One one-pole while Drive is on | `drive.dc_vs_rms_db` −19.62 → **−150.68**. 80 Hz THD stays 0.08–0.10%. `xover.dev_db_max` 0.102 dB | **Driven tones lose the thump.** Drive Off is untouched |
+| 6 | **Done.** When Depth is off and the echo has settled at level 0, change Trem Position without the 10 ms mute. Keep the fade whenever echo or tremolo can still be heard | The 19 ms hole is gone on a dry chain. A sounding echo still fades | None | `route.below_95_ms` 19.00 → **0.00**, `route.min` 0.50. A live echo still dips below 0.05 in the unit test | **The switch itself changes** when both effects are idle. The saved order value does not |
+| 7 | **Done.** Spread the tail multiply across the 128-sample partition. The new spectrum and the FFT stay on the boundary | Same cabinet, lower peak. 8192 taps still match direct form within 1e−4 | Average unchanged (439 → 432 ns/sample). Median block 2.60 → 13.60 µs | Peak/median 24.53 → **2.04**. Peak 63.66 → **27.78 µs**. p99 51.00 → **17.72 µs** | Unchanged. `PARTITION` is still 128, so cabinet latency stays 0 |
+| 8 | **Done.** High-band tanh at 2× through a 33-tap linear-phase halfband. Clean bands take the same 16-sample delay while Drive is engaged, so the sum stays flat and the host latency stays 0 | The 14.1 kHz fold on a 6 kHz note at 44.1 kHz dropped 22 dB. Driven highs are less fizzy | Drive 142.5 → **239.1 ns/sample** (0.68% → 1.15% of this Xeon). Direct stayed 88.8 ns | 14.1 kHz bin −40.8 → **−62.4 dB**. 80 Hz THD unchanged. `sanity.direct_peak_sample` stays 0. Crossover error 0.102 dB | **Driven highs change** (less fizz). Engaged Drive shifts the wet path by 16 samples (group delay 1.81 → 2.15 ms). Drive Off does not |
 
 ### Later, and why they are not first
 
-- **Drive loudness.** Full drive was +7.3 dB RMS on the test chord. Retuning `DRIVE_REFERENCE` (`lib.rs` 226) changes the level of every saved Drive setting. Worth doing with a listening pass; the harness metrics are `level.drive40.rms_vs_dry_db` and `level.drive100.rms_vs_dry_db`.
+- **Drive loudness.** Full drive is +7.5 dB RMS on the test chord (+7.3 dB before the 2× clipper). Retuning `DRIVE_REFERENCE` changes the level of every saved Drive setting. Worth doing with a listening pass; the harness metrics are `level.drive40.rms_vs_dry_db` and `level.drive100.rms_vs_dry_db`.
 - **Bandpass wah.** The measured low-pass is +8 dB at 3 kHz and flat through 500 Hz. A bandpass vowel is a new appended parameter that defaults to the current low-pass. Inserting it, or changing the existing curve, would rewrite every saved Sweep.
 - **10 ms fade at the 1 second IR cut.** Factory Brutal tails are already −73 and −80 dB. The fade matters for a user IR that is still loud at the cut. Check `cab.*.cut_step_db`.
 - **SIMD FFT and complex multiply.** Same cabinet, lower average CPU on NEON. Prove it with the cabinet null test. Independent of item 7.
