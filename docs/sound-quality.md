@@ -128,6 +128,8 @@ Level compensation is anchored at amplitude 0.1 (`DRIVE_REFERENCE`, `lib.rs` 226
 
 The feedback-style ±4 clamp is on the echo, not the drive. See Reverse.
 
+Selectable drive models are specified in [drive-models.md](drive-models.md). The default model is this clipper, including the high-pass and 2× oversampling in items 5 and 8 once those land. That design appends two parameters. Items 5 and 8 still add none.
+
 ## Cabinets
 
 `PARTITION` is 128. The first 128 taps are a direct FIR; the tail is overlap-save FFT convolution, so the cabinet adds no algorithmic latency (`lib.rs` 29–35, 531–617). An IR change waits for the next partition boundary and crossfades for `FADE_SAMPLES` = 512 samples (`lib.rs` 35, 581). Measured from the moment of the request to a settled output at 48 kHz: **663 samples, 13.8 ms**, which is the worst-case wait (up to 128 samples) plus the 512-sample fade. At 96 kHz the same 512 samples are 5.3 ms. The fade length is not a time constant.
@@ -225,4 +227,4 @@ Each item keeps UID `JGZ1` and the existing parameter IDs and order. None of the
 
 ### What would risk saved state
 
-Do not rename or reorder `gain`, `tone`, `mix`, `ir`, `wah_sens`, `wah_sweep`, `trem_rate`, `trem_depth`, `reverse_time`, `reverse_repeats`, `reverse_duck`, `reverse_level`, `trem_position`, `drive`, `drive_blend`. Do not insert a choice into `trem_rate` or `reverse_time`; append it. Do not change UID `JGZ1`. Items 4, 5, 6 and 8 change audio for some saved settings and are marked in the table. None of them change the chunk layout.
+Do not rename or reorder `gain`, `tone`, `mix`, `ir`, `wah_sens`, `wah_sweep`, `trem_rate`, `trem_depth`, `reverse_time`, `reverse_repeats`, `reverse_duck`, `reverse_level`, `trem_position`, `drive`, `drive_blend`. Do not insert a choice into `trem_rate` or `reverse_time`; append it. Do not change UID `JGZ1`. Items 4, 5, 6 and 8 change audio for some saved settings and are marked in the table. None of them change the chunk layout. A later drive selector may append parameters after `drive_blend`; the rules for that are in [drive-models.md](drive-models.md). Items 5 and 8 still must not add a parameter.
