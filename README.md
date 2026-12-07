@@ -8,7 +8,7 @@ not a desktop VST SDK or a firmware modification.
 The effect is a zero-latency impulse-response (cabinet) convolver with an
 optional Touch Wah, split-band drive, tremolo and ducked reverse echo: stereo input → touch wah
 → drive → convolution
-with the selected IR → gain → low-pass tone → tremolo → reverse echo → dry/wet mix.
+with the selected IR → gain → tone (full range at Tone 100, low-pass below that) → tremolo → reverse echo → dry/wet mix.
 Sweep, Drive, Depth and Echo Level default to Off. Separate WAH, TREM, REVERSE and DRIVE pages
 leave MAIN unchanged; tremolo Rate selects free Hz speeds or playhead-locked beat
 divisions. Reverse Time selects milliseconds or tempo-derived straight/dotted/triplet

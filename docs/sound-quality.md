@@ -1,12 +1,12 @@
 # MPC Guitar sound quality
 
-This is an audit of the DSP as it stands, plus an offline harness that measures it. Nothing in the audio path was changed. Plugin UID `JGZ1`, parameter order, and parameter IDs stay as they are. The plan below is what to change later, and how the harness shows whether the change worked.
+This is an audit of the DSP, plus an offline harness that measures it. Items 1–4 below are now implemented. Items 5–8 are not. Plugin UID `JGZ1`, parameter order, and parameter IDs are unchanged. Figures marked **before** are the original audit on this host. Figures marked **after** are the same harness after items 1–4.
 
 The chain, from `dsp/src/lib.rs`, is:
 
 touch wah → split drive → cabinet convolution → gain → one-pole tone → tremolo → reverse echo → dry/wet mix.
 
-CHAIN can place tremolo after the echo. Drive Off, Sweep Off, Depth Off and Echo Level Off are exact bypasses after a short fade. Tone, the cabinet head, and the dry/wet mix are always in the wet path.
+CHAIN can place tremolo after the echo. Drive Off, Sweep Off, Depth Off and Echo Level Off are exact bypasses after a short fade. Tone 100 bypasses the low-pass; every lower Tone setting still uses it. The cabinet head and the dry/wet mix stay in the wet path.
 
 ## Run the harness
 
@@ -32,7 +32,27 @@ Outputs:
 
 Signals are sines locked to an FFT bin, impulses, steps, noise, a Karplus-Strong pluck, and a three-note chord. Factory cabinets are read from `plugins/MPC Guitar/irs/`, truncated to 1 second the way `MPCGuitar.cpp` truncates them, then resampled and prepared through the real C API.
 
-The numbers below were measured on this run (Intel Xeon, MXCSR `0x1fa0`, flush-to-zero and denormals-are-zero both off). They are not MPC CPU percentages. Ratios, levels, and spectra transfer; absolute nanoseconds do not. The plugin's arm32 build targets Cortex-A17 and the arm64 build targets Cortex-A55 (`tools/build.py`).
+The audit numbers were measured on an Intel Xeon with flush-to-zero off (MXCSR `0x1fa0` at process start). They are not MPC CPU percentages. Ratios, levels, and spectra transfer; absolute nanoseconds do not. The plugin's arm32 build targets Cortex-A17 and the arm64 build targets Cortex-A55 (`tools/build.py`). The harness reads MXCSR before the first callback, so `host.ftz` in `report.txt` stays false even after the audio thread turns flushing on. `cpu.denormal_decay_over_cold` is the measurement that includes the callback.
+
+## Implemented quick wins
+
+| Item | Before | After |
+| --- | --- | --- |
+| 1. Denormal tail vs true silence | 24.2× | **1.01×** |
+| 2. Gain 63% time at 44.1 / 48 / 96 kHz | 11.3 / 10.4 / 5.2 ms | **10.0 / 10.0 / 10.0 ms** |
+| 3. Tone ramp vs per-sample update, 150 ms, 128-sample blocks | −47.7 dB | **−62.1 dB** |
+| 3. Same ramp, 512-sample blocks | −35.1 dB | **−41.4 dB** |
+| 3. One-second ramp, 128-sample blocks | −53.4 dB | **−76.3 dB** |
+| 4. Tone 100 at 10 kHz, 48 kHz | −0.52 dB | **0.00 dB** |
+| 4. Tone 100 at 15 kHz, 96 kHz | −1.62 dB | **0.00 dB** |
+| 4. Tone 100 chord RMS vs dry | −0.07 dB | **0.00 dB** |
+
+Warm (2.5 kHz) is still −2.972 dB at 2.5 kHz and Dark (800 Hz) is still −3.006 dB at 800 Hz, the same one-pole as the audit.
+
+1. `prepare` and every `process` call set flush-to-zero and denormals-are-zero: MXCSR bits 15 and 6 on x86, FPCR.FZ / FPSCR.FZ (bit 24) on AArch64 and AArch32. Filter, envelope, and integrator state below 1e−15 is forced to zero.
+2. Gain and Mix use `1 - exp(-t / 10 ms)` and snap when they are within 1e−7 of the target, so a held knob is exact.
+3. A held Tone still uses one coefficient for the block, so it matches the old one-pole. While Tone is moving, the cutoff advances by the per-sample slope of the last two host values, which is what a block-rate sweep was already doing. A jump that does not continue that slope eases to the new cutoff over the block and does not run past it. The 512-sample figure only improves by 6 dB because the first block has no slope yet; after that the sweep matches a per-sample update, which is why the one-second ramp improves by 23 dB.
+4. Tone at 20 kHz (the Tone 100 maximum) bypasses the one-pole at 44.1, 48, and 96 kHz. The filter state tracks the input so turning Tone down does not step.
 
 ## What already holds up
 
@@ -45,7 +65,7 @@ The numbers below were measured on this run (Intel Xeon, MXCSR `0x1fa0`, flush-t
 
 ## Gain, tone, mix
 
-Gain and mix smooth with a fixed coefficient of `0.002` per sample (`lib.rs` 1067–1068). Every other smoother in the plugin is a time constant. This one is 499 samples at every rate:
+Before the quick wins, Gain and Mix smoothed with a fixed coefficient of `0.002` per sample. That is 499 samples at every rate:
 
 | Rate | Measured 63% time |
 | --- | --- |
@@ -53,18 +73,18 @@ Gain and mix smooth with a fixed coefficient of `0.002` per sample (`lib.rs` 106
 | 48 kHz | 10.4 ms |
 | 96 kHz | 5.2 ms |
 
-A static Gain or Mix ends up in the same place. Automation at 96 kHz moves twice as fast as at 44.1 kHz.
+A static Gain or Mix ended in the same place. Automation at 96 kHz moved twice as fast as at 44.1 kHz. Both now use a 10 ms time constant; the after row is above.
 
-Tone is a one-pole low-pass. The coefficient is computed once per host block (`lib.rs` 1027–1028) and applied every sample (`lib.rs` 1104). There is no cutoff smoother. Against a per-sample update, a 150 ms sweep of 400 Hz→4 kHz differs by:
+Before the quick wins, Tone's coefficient was computed once per host block. Against a per-sample update, a 150 ms sweep of 400 Hz→4 kHz differed by:
 
 | Host block | Difference |
 | --- | --- |
 | 128 samples | −48 dB |
 | 512 samples | −35 dB |
 
-The MPC's block size runs from 32 to 512 (`MPCGuitar.cpp` header comment). A fast Tone move on a long block is the zipper case. A slow one-second sweep at 128 samples is −53 dB. Gain automation at 128 samples is −48 dB; the 10 ms-class smoother hides most of that staircase.
+The MPC's block size runs from 32 to 512 (`MPCGuitar.cpp` header comment). Those are the before figures. The after figures are in the table above. Gain automation at 128 samples was −48 dB and is unchanged, because Gain was already smoothed; it is now the same 10 ms at every rate.
 
-Tone never bypasses. At the 20 kHz maximum, 48 kHz:
+Before the bypass, Tone 100 was still a one-pole. At 48 kHz:
 
 | Frequency | Level |
 | --- | --- |
@@ -177,7 +197,7 @@ Sweep and Echo Level do not add cost, because the wah filters, the drive crossov
 
 Inside that 1 second IR, host blocks of 32 samples have a median of 2.4 µs and a maximum of **70 µs, 29× the median**. The FFT tail is computed on the partition boundary (`lib.rs` 558–588), so one block in four does the whole multiply. Average load and deadline misses are different problems; the spike is the one that drops audio.
 
-Silence from a zero state costs 107 ns/sample. The same silence after a single full-scale impulse, with Sweep and Drive engaged so the filters ring down, costs **2580 ns/sample, 24× cold**. Flush-to-zero was off. The one-poles, SVF integrators and envelopes have no denormal flush anywhere in `lib.rs` or `MPCGuitar.cpp`. On a host that does not flush, the tail after a note is the expensive state.
+Silence from a zero state cost 107 ns/sample. The same silence after a single full-scale impulse, with Sweep and Drive engaged so the filters ring down, cost **2580 ns/sample, 24× cold**, with flush-to-zero off. After item 1 the same ratio is **1.01×**.
 
 ## Prioritized changes
 
@@ -185,10 +205,10 @@ Each item keeps UID `JGZ1` and the existing parameter IDs and order. None of the
 
 | # | Change | Audible benefit | CPU | How the harness checks it | Saved sound |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Flush denormals in `prepare` (ARM FPSCR / x86 MXCSR) and snap filter, envelope and smoother state to 0 once it is below about 1e−15 | None. Removes the post-note CPU spike that becomes dropouts | Large saving on the tail. Measured 24× | `cpu.denormal_decay_over_cold` near 1. Levels and THD unchanged | Unchanged |
-| 2 | Make the gain and mix smoothers time constants, same 10 ms shape as drive and echo (`lib.rs` 1067–1068), and snap them when the error is tiny | Automation feels the same at 44.1 and 96 kHz. Static Gain and Mix are unchanged once settled | None | `smooth.gain_ms.44100`, `.48000`, `.96000` all near 10. `sanity.mix0_err` stays 0 | Static patches unchanged. Fast Gain/Mix rides at 96 kHz get slower |
-| 3 | Smooth Tone's cutoff per sample, the way Sweep is smoothed | Fast Tone moves on 512-sample blocks lose the −35 dB staircase | One coefficient ramp | `zipper.tone_db.ramp150ms.block512` falls toward the −300 dB control. `tone_2500.csv` and `tone_800.csv` stay put for a fixed knob | Fixed Tone unchanged. Automated Tone glides |
-| 4 | Bypass the tone one-pole when the cutoff is at its 20 kHz maximum | Restores about 0.5 dB at 10 kHz and up to 1.6 dB at 15 kHz, and makes Tone 100 agree across sample rates. Clean is the preset that changes | Removes the one-pole in that position | `tone.mag_db.*.20000.*` within 0.05 dB of 0 through 15 kHz. Warm and Dark rows unchanged | **Tone 100 / Clean gets slightly brighter.** Warm and Dark stay |
+| 1 | **Done.** Flush denormals in `prepare` and `process`, and snap recursive state below 1e−15 | None. The tail after a note is no longer the slow state | 24.2× → **1.01×** versus true silence | `cpu.denormal_decay_over_cold` | Unchanged |
+| 2 | **Done.** Gain and Mix are a 10 ms one-pole and snap within 1e−7 | The ride matches at 44.1 and 96 kHz. A held knob is exact | None | `smooth.gain_ms.*` are 10.0 ms | Static patches unchanged. Fast rides at 96 kHz are slower than before |
+| 3 | **Done.** A moving Tone follows the per-sample slope of the last two host values. A jump eases across the block and stops on the new cutoff | Block-rate Tone moves no longer step the coefficient. A fixed Tone is the original one-pole | A coefficient update only while Tone is moving | 150 ms at 128 samples −47.7 → **−62.1 dB**; at 512 samples −35.1 → **−41.4 dB**; 1 s at 128 samples −53.4 → **−76.3 dB** | Fixed Tone unchanged. A sweep follows the knob instead of stepping |
+| 4 | **Done.** The one-pole is bypassed at 20 kHz | Tone 100 is flat through 15 kHz at 44.1, 48, and 96 kHz | The one-pole is out of the chain at Tone 100 | `tone.mag_db.*.20000.*` is 0.00 dB. Warm −2.972 dB and Dark −3.006 dB are unchanged | **Tone 100 / Clean is slightly brighter.** Warm and Dark stay |
 | 5 | One-pole high-pass, around 15 Hz, on the clipper output only, before it sums with the clean lows | Removes the drive offset measured at −20 dB versus the signal. Low notes stay in the clean band | One one-pole while Drive is on | `drive.dc_vs_rms_db` drops below −60. `drive.thd.low.*` stays under 0.2%. `xover.dev_db_max` stays under 0.2 | **Driven tones lose the thump.** Drive Off is untouched |
 | 6 | When Depth is off and the echo has settled at level 0, change Trem Position without the 10 ms mute. Keep the fade and the history clear whenever echo or tremolo can still be heard | The 19 ms hole goes away on a dry chain. Swapping while an echo is ringing stays click-free | None | `route.below_95_ms` near 0 in the idle case. A follow-up case with Echo Level up still dips and comes back without a leftover tail | **The switch itself changes** when both effects are idle. The saved order value does not |
 | 7 | Spread `compute_tail` across the 128 samples of the partition instead of doing it on the boundary sample | Same cabinet, fewer dropouts on long IRs. The heavy block was 29× the median | Same average, lower peak | `cpu.cab_1s.block_max_over_median` falls under about 3. A null of the cabinet impulse against today's convolver stays inside the existing 1e−4 test | Unchanged if the multiply is the same. Keep `PARTITION` so latency stays 0 |

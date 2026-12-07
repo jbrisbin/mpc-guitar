@@ -1,5 +1,5 @@
 //! MPC Guitar audio processing:
-//! touch wah -> split drive -> IR convolution -> wet gain -> low-pass -> tremolo -> reverse -> dry/wet mix.
+//! touch wah -> split drive -> IR convolution -> wet gain -> tone (bypassed at 20 kHz) -> tremolo -> reverse -> dry/wet mix.
 //!
 //! The convolver is zero-latency and uniformly partitioned:
 //! * the first `PARTITION` taps of the IR run as a direct-form FIR every sample;
@@ -176,7 +176,7 @@ impl TouchWah {
         } else {
             self.release
         };
-        self.envelope += coefficient * (level - self.envelope);
+        self.envelope = kill_denormal(self.envelope + coefficient * (level - self.envelope));
         // Reserve substantial travel for 75–100 instead of flattening at the top.
         let depth = self.sweep * self.sweep;
         let position = (self.envelope * self.sensitivity).min(1.0) * depth * 128.0;
@@ -193,8 +193,8 @@ impl TouchWah {
             let v3 = input[channel] - state[1];
             let v1 = a1 * state[0] + a2 * v3;
             let low = state[1] + a2 * state[0] + a3 * v3;
-            state[0] = 2.0 * v1 - state[0];
-            state[1] = 2.0 * low - state[1];
+            state[0] = kill_denormal(2.0 * v1 - state[0]);
+            state[1] = kill_denormal(2.0 * low - state[1]);
             output[channel] += self.blend * (low - input[channel]);
         }
         output
@@ -262,8 +262,8 @@ impl Drive {
         let v3 = input - state[1];
         let v1 = a[0] * state[0] + a[1] * v3;
         let v2 = state[1] + a[1] * state[0] + a[2] * v3;
-        state[0] = 2.0 * v1 - state[0];
-        state[1] = 2.0 * v2 - state[1];
+        state[0] = kill_denormal(2.0 * v1 - state[0]);
+        state[1] = kill_denormal(2.0 * v2 - state[1]);
         (v2, input - core::f32::consts::SQRT_2 * v1 - v2)
     }
 
@@ -421,7 +421,8 @@ impl ReverseEcho {
         } else {
             release
         };
-        self.envelope += envelope_coefficient * (peak - self.envelope);
+        self.envelope =
+            kill_denormal(self.envelope + envelope_coefficient * (peak - self.envelope));
 
         // A second pair fades in at a new duration. Never retarget a live read
         // head; repeated automation waits for the current 20 ms fade to finish.
@@ -451,7 +452,7 @@ impl ReverseEcho {
         let duck_gain = 1.0 / (1.0 + 24.0 * self.duck * self.envelope);
         let mut out = wet;
         for ch in 0..2 {
-            self.filter[ch] += dark * (echo[ch] - self.filter[ch]);
+            self.filter[ch] = kill_denormal(self.filter[ch] + dark * (echo[ch] - self.filter[ch]));
             // The linear feedback gain cannot exceed .75. Clamp only the
             // feedback contribution as a final overload bound, not the guitar.
             let feedback = (self.filter[ch] * self.feedback).clamp(-4.0, 4.0);
@@ -480,6 +481,16 @@ pub struct MpcGuitarDsp {
     trem_after: bool,
     routing_ready: bool,
     routing_gain: f32,
+    /// 10 ms one-pole for Gain and Mix. Set in prepare; reset does not clear it.
+    gain_smooth: f32,
+    /// Instantaneous tone cutoff in Hz. 20 kHz means the one-pole is bypassed.
+    tone_hz: f32,
+    /// Host Tone at the previous block, and the slope that produced it.
+    tone_last_target: f32,
+    tone_last_frames: u32,
+    tone_slope: f32,
+    /// False after prepare/reset so the next block snaps to the current Tone.
+    tone_ready: bool,
 
     /// Sample index within the current partition; also the history write index.
     position: usize,
@@ -647,6 +658,89 @@ fn is_rate(rate: f32) -> bool {
 
 fn db_to_gain(db: f32) -> f32 {
     unsafe { powf(10.0, db / 20.0) }
+}
+
+/// One-pole smoother coefficient for a time constant in seconds.
+fn time_coeff(seconds: f32, sample_rate: f32) -> f32 {
+    if !(sample_rate > 0.0) {
+        return 1.0;
+    }
+    1.0 - unsafe { expf(-1.0 / (seconds * sample_rate)) }
+}
+
+/// Snap subnormal and tiny state so recursive filters cannot sit in the
+/// denormal range. 1e-15 is about −300 dB; it does not move audible audio.
+#[inline(always)]
+fn kill_denormal(value: f32) -> f32 {
+    if value.abs() < 1.0e-15 { 0.0 } else { value }
+}
+
+/// Move `current` toward `target`. Close enough snaps, so a held knob is exact.
+#[inline(always)]
+fn approach(current: &mut f32, target: f32, coeff: f32) {
+    let delta = target - *current;
+    if delta.abs() < 1.0e-7 {
+        *current = target;
+    } else {
+        *current += coeff * delta;
+    }
+}
+
+/// FTZ+DAZ. x86 uses MXCSR; AArch64 FPCR.FZ and AArch32 FPSCR.FZ flush both
+/// denormal inputs and outputs. Called on the audio thread because the host
+/// can clear these flags between callbacks.
+fn enable_flush_to_zero() {
+    #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+    unsafe {
+        let mut mxcsr: u32 = 0;
+        core::arch::asm!(
+            "stmxcsr [{ptr}]",
+            ptr = in(reg) &mut mxcsr,
+            options(nostack, preserves_flags)
+        );
+        let updated = mxcsr | 0x8040; // FTZ (bit 15) and DAZ (bit 6)
+        if updated != mxcsr {
+            core::arch::asm!(
+                "ldmxcsr [{ptr}]",
+                ptr = in(reg) &updated,
+                options(nostack, preserves_flags)
+            );
+        }
+    }
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        let mut fpcr: u64;
+        core::arch::asm!(
+            "mrs {fpcr}, fpcr",
+            fpcr = out(reg) fpcr,
+            options(nostack, preserves_flags)
+        );
+        let updated = fpcr | (1 << 24); // FZ: flush denormal inputs and outputs
+        if updated != fpcr {
+            core::arch::asm!(
+                "msr fpcr, {fpcr}",
+                fpcr = in(reg) updated,
+                options(nostack, preserves_flags)
+            );
+        }
+    }
+    #[cfg(target_arch = "arm")]
+    unsafe {
+        let mut fpscr: u32;
+        core::arch::asm!(
+            "vmrs {fpscr}, fpscr",
+            fpscr = out(reg) fpscr,
+            options(nostack, preserves_flags)
+        );
+        let updated = fpscr | (1 << 24);
+        if updated != fpscr {
+            core::arch::asm!(
+                "vmsr fpscr, {fpscr}",
+                fpscr = in(reg) updated,
+                options(nostack, preserves_flags)
+            );
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -897,7 +991,9 @@ pub unsafe extern "C" fn mpc_guitar_dsp_prepare(
     // to have been initialised by Rust yet.
     unsafe { state.write_bytes(0, 1) };
     let state = unsafe { &mut *state };
+    enable_flush_to_zero();
     state.sample_rate = sample_rate;
+    state.gain_smooth = time_coeff(0.010, sample_rate);
     state.wah.prepare(sample_rate);
     state.drive.prepare(sample_rate);
     state.fft.init();
@@ -931,6 +1027,7 @@ pub unsafe extern "C" fn mpc_guitar_dsp_reset(
     state.reverse.reset();
     state.routing_ready = false;
     state.routing_gain = 1.0;
+    state.tone_ready = false;
 }
 
 /// Bind interleaved stereo history allocated by the shell, outside processing.
@@ -995,6 +1092,7 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     drive: f32,
     drive_blend: f32,
 ) {
+    enable_flush_to_zero();
     let state = unsafe { &mut *state };
     let drive_targets = Drive::targets(drive);
     let trem_after = trem_after != 0;
@@ -1016,16 +1114,65 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     let target_sensitivity = db_to_gain(-6.0 + wah_sensitivity * 0.48);
     let target_sweep = wah_sweep * 0.01;
     // Avoid f32::clamp's panic path; keeps unwinding code out of the DSP.
+    // Tone 100 is the parameter maximum, 20 kHz: that position bypasses the
+    // one-pole so Clean is full-bandwidth at every sample rate. Lower settings
+    // stay on the same one-pole, limited below Nyquist.
     let upper = 0.45 * state.sample_rate;
-    let cutoff = if tone_hz < 10.0 {
+    let tone_bypass = tone_hz >= 20_000.0;
+    let cutoff_target = if tone_bypass {
+        20_000.0
+    } else if tone_hz < 10.0 {
         10.0
     } else if tone_hz > upper {
         upper
     } else {
         tone_hz
     };
-    let coefficient =
-        1.0 - unsafe { expf(-2.0 * core::f32::consts::PI * cutoff / state.sample_rate) };
+    // A held Tone uses one coefficient for the whole block, identical to the
+    // original one-pole. While Tone is moving, continue the per-sample slope
+    // implied by the last two host values so a block-rate update does not step.
+    let tone_block = frames.max(0);
+    // `tone_arrive` is set when this block should land on the host target
+    // (a new gesture). An ongoing ramp instead keeps a steady per-sample slope.
+    let (tone_held, mut tone_cursor, tone_step, tone_arrive) = if !state.tone_ready {
+        state.tone_hz = cutoff_target;
+        state.tone_last_target = cutoff_target;
+        state.tone_last_frames = tone_block.max(1) as u32;
+        state.tone_slope = 0.0;
+        state.tone_ready = true;
+        (true, cutoff_target, 0.0, false)
+    } else {
+        let prev = state.tone_last_frames.max(1) as f32;
+        let slope = (cutoff_target - state.tone_last_target) / prev;
+        // A steady sweep stays near the previous per-sample slope. A knob jump does
+        // not, and must approach the new cutoff without running past it.
+        let consistent = (slope - state.tone_slope).abs() <= state.tone_slope.abs() * 0.5 + 1.0;
+        state.tone_last_target = cutoff_target;
+        state.tone_last_frames = tone_block.max(1) as u32;
+        state.tone_slope = slope;
+        if slope == 0.0 && (state.tone_hz - cutoff_target).abs() < 1.0e-3 {
+            state.tone_hz = cutoff_target;
+            (true, cutoff_target, 0.0, false)
+        } else if consistent {
+            // Host target is the cutoff at the first sample; keep moving at `slope`.
+            state.tone_hz = cutoff_target;
+            (false, cutoff_target, slope, false)
+        } else {
+            let span = tone_block.max(1) as f32;
+            (
+                false,
+                state.tone_hz,
+                (cutoff_target - state.tone_hz) / span,
+                true,
+            )
+        }
+    };
+    let held_coeff = if tone_held && !tone_bypass {
+        1.0 - unsafe { expf(-2.0 * core::f32::consts::PI * state.tone_hz / state.sample_rate) }
+    } else {
+        0.0
+    };
+    let gain_smooth = state.gain_smooth;
     // Rotate a unit oscillator: only four trig calls per block, none per sample.
     // Reconstruct from phase each block to avoid long-term recurrence drift.
     if trem_phase >= 0.0 {
@@ -1064,8 +1211,23 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     }
 
     for frame in 0..frames.max(0) as usize {
-        state.gain += 0.002 * (target_gain - state.gain);
-        state.mix += 0.002 * (target_mix - state.mix);
+        approach(&mut state.gain, target_gain, gain_smooth);
+        approach(&mut state.mix, target_mix, gain_smooth);
+        if !tone_held {
+            if frame > 0 {
+                tone_cursor += tone_step;
+            }
+            if tone_arrive && frame + 1 == tone_block as usize {
+                tone_cursor = cutoff_target;
+            }
+            state.tone_hz = if tone_cursor < 10.0 {
+                10.0
+            } else if tone_cursor > 20_000.0 {
+                20_000.0
+            } else {
+                tone_cursor
+            };
+        }
         if state.trem_after != trem_after {
             state.routing_gain = (state.routing_gain - routing_step).max(0.0);
             if state.routing_gain == 0.0 {
@@ -1098,14 +1260,31 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
         let next_cos = oscillator_cos * step_cos - oscillator_sin * step_sin;
         oscillator_sin = oscillator_sin * step_cos + oscillator_cos * step_sin;
         oscillator_cos = next_cos;
+        let tone_coeff = if state.tone_hz >= 20_000.0 {
+            0.0
+        } else if tone_held {
+            held_coeff
+        } else {
+            1.0 - unsafe { expf(-2.0 * core::f32::consts::PI * state.tone_hz / state.sample_rate) }
+        };
+        let tone_bypassed = state.tone_hz >= 20_000.0;
         let mut wet_frame = [0.0; 2];
         for (channel, value) in wet_frame.iter_mut().enumerate() {
             let wet = convolved[channel] * state.gain;
-            state.filters[channel] += coefficient * (wet - state.filters[channel]);
-            *value = if state.trem_after {
-                state.filters[channel]
+            let filtered = if tone_bypassed {
+                // Track the input so leaving bypass does not step the one-pole.
+                state.filters[channel] = wet;
+                wet
             } else {
-                state.filters[channel] * state.trem_gain as f32
+                state.filters[channel] = kill_denormal(
+                    state.filters[channel] + tone_coeff * (wet - state.filters[channel]),
+                );
+                state.filters[channel]
+            };
+            *value = if state.trem_after {
+                filtered
+            } else {
+                filtered * state.trem_gain as f32
             };
         }
         let wet_frame = state.reverse.process(
@@ -1839,6 +2018,106 @@ mod tests {
         );
         assert_ne!(&left[4000..12000], &bypass[4000..12000]);
         assert_eq!(&left[23000..], &bypass[23000..]);
+    }
+
+    #[test]
+    fn tone_maximum_is_a_wire_and_lower_tones_keep_the_one_pole() {
+        for sr in [44100.0_f32, 48000.0, 96000.0] {
+            let mut wire = Harness::new(sr, 0.0, 100.0, &[]);
+            let input: Vec<f32> = (0..1024).map(|n| (n as f32 * 0.01).sin() * 0.5).collect();
+            let mut left = input.clone();
+            let mut right = input.clone();
+            wire.process(
+                None,
+                &mut left,
+                &mut right,
+                &[64, 128],
+                (0.0, 20000.0, 100.0),
+            );
+            assert_eq!(left, input, "{sr} Hz Tone 100 must not filter");
+            assert_eq!(right, input);
+        }
+        // Warm (2.5 kHz) and Dark (800 Hz) stay on the original one-pole.
+        for cutoff in [800.0_f32, 2500.0] {
+            let sr = 48000.0_f32;
+            let mut h = Harness::new(sr, 0.0, 100.0, &[]);
+            let mut left = [0.0; 127];
+            left[0] = 0.75;
+            let mut right = [0.0; 127];
+            h.process(None, &mut left, &mut right, &[127], (0.0, cutoff, 100.0));
+            let decay = (-2.0 * std::f64::consts::PI * f64::from(cutoff) / f64::from(sr)).exp();
+            for (n, actual) in left.iter().enumerate() {
+                let expected = 0.75 * (1.0 - decay) * decay.powi(n as i32);
+                assert!(
+                    (*actual as f64 - expected).abs() < 1e-6,
+                    "{cutoff} Hz sample {n}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn gain_and_mix_settle_in_about_10ms_at_every_rate() {
+        for sr in [44100.0_f32, 96000.0] {
+            let mut h = Harness::new(sr, -24.0, 100.0, &[]);
+            let settle = (0.05 * sr) as usize;
+            let mut quiet = vec![0.25_f32; settle];
+            let mut quiet_r = quiet.clone();
+            h.process(
+                None,
+                &mut quiet,
+                &mut quiet_r,
+                &[128],
+                (-24.0, 20000.0, 100.0),
+            );
+            let rise_n = (0.05 * sr) as usize;
+            let mut rise = vec![0.25_f32; rise_n];
+            let mut rise_r = rise.clone();
+            h.process(None, &mut rise, &mut rise_r, &[128], (24.0, 20000.0, 100.0));
+            let g0 = 10f64.powf(-24.0 / 20.0);
+            let g1 = 10f64.powf(24.0 / 20.0);
+            let level = 0.25 * (g0 + (1.0 - 1.0 / std::f64::consts::E) * (g1 - g0));
+            let sample = rise
+                .iter()
+                .position(|value| f64::from(*value) >= level)
+                .expect("gain never reached 63%");
+            let ms = sample as f64 / f64::from(sr) * 1_000.0;
+            assert!(
+                (ms - 10.0).abs() < 0.5,
+                "{sr} Hz gain smoother reached 63% at {ms} ms"
+            );
+        }
+    }
+
+    #[test]
+    fn decaying_tone_does_not_leave_subnormals() {
+        let mut h = Harness::new(48000.0, 0.0, 100.0, &[]);
+        let mut left = vec![0.0_f32; 48_000];
+        left[0] = 1.0;
+        let mut right = vec![0.0; left.len()];
+        h.process(None, &mut left, &mut right, &[128], (0.0, 100.0, 100.0));
+        assert!(
+            left[40_000..].iter().all(|sample| !sample.is_subnormal()),
+            "tone tail must not sit on subnormals"
+        );
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn audio_callback_enables_ftz_and_daz() {
+        let mut h = Harness::new(48000.0, 0.0, 100.0, &[]);
+        let mut left = [0.0_f32; 32];
+        let mut right = [0.0; 32];
+        h.process(None, &mut left, &mut right, &[32], (0.0, 20000.0, 100.0));
+        let mut mxcsr: u32 = 0;
+        unsafe {
+            core::arch::asm!(
+                "stmxcsr [{ptr}]",
+                ptr = in(reg) &mut mxcsr,
+                options(nostack, preserves_flags)
+            );
+        }
+        assert_eq!(mxcsr & 0x8040, 0x8040, "mxcsr {mxcsr:#x} missing FTZ/DAZ");
     }
 
     #[test]
