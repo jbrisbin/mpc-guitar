@@ -8,7 +8,7 @@ not a desktop VST SDK or a firmware modification.
 The effect is a zero-latency impulse-response (cabinet) convolver with an
 optional Touch Wah, split-band drive, tremolo and ducked reverse echo: stereo input → touch wah
 → drive → convolution
-with the selected IR → gain → low-pass tone → tremolo → reverse echo → dry/wet mix.
+with the selected IR → gain → tone (full range at Tone 100, low-pass below that) → tremolo → reverse echo → dry/wet mix.
 Sweep, Drive, Depth and Echo Level default to Off. Separate WAH, TREM, REVERSE and DRIVE pages
 leave MAIN unchanged; tremolo Rate selects free Hz speeds or playhead-locked beat
 divisions. Reverse Time selects milliseconds or tempo-derived straight/dotted/triplet
@@ -75,6 +75,19 @@ make build       # Native + ARM32 + ARM64, generated skins, validation
 make test        # Rust DSP + parameter display tests + SDK host simulator
 make package     # Full build + host tests, then an installable zip
 ```
+
+### Measure the DSP
+
+[`docs/sound-quality.md`](docs/sound-quality.md) is an audit of the current effects and a prioritized list of sound and CPU changes. The audio path is unchanged by the measurement tool. From the repository root:
+
+```sh
+cargo run --release --locked \
+  --manifest-path "plugins/MPC Guitar/dsp/Cargo.toml" \
+  --features harness --example measure -- \
+  --out "plugins/MPC Guitar/build/measure"
+```
+
+Add `--di path/to/guitar.wav` to render a real DI as well. The `harness` feature exists only so that example can link the standard library. Leave it off for the plugin build, and do not reuse `plugins/MPC Guitar/build/rust` as the example's `--target-dir`.
 
 `make native` is a fast compile/parameter-dump check. `make validate` rebuilds
 and explicitly reruns validation. To select a Python interpreter, use

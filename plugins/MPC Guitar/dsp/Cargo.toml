@@ -6,7 +6,19 @@ license = "MIT"
 publish = false
 
 [lib]
-crate-type = ["staticlib"]
+# rlib lets the offline measurement example link the DSP. The plugin build
+# still links libmpc_guitar_dsp.a and does not pass --features.
+crate-type = ["staticlib", "rlib"]
+
+[features]
+# Offline measurement example only. Do not enable this for the MPC staticlib:
+# it drops the no_std panic handler so the example can link libstd.
+harness = []
+
+[[example]]
+name = "measure"
+path = "examples/measure/main.rs"
+required-features = ["harness"]
 
 [profile.dev]
 panic = "abort"

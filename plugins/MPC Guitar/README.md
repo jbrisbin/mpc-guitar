@@ -6,8 +6,8 @@ parameters, presets, plugin loading, and saved-state support.
 
 It is an impulse-response (IR) convolver for guitar cabinets with an optional
 two-control Touch Wah, split-band drive, free/playhead-synced tremolo and ducked reverse echo. On
-the wet path, stereo input passes through the wah, then the drive, then the selected IR, gain, a one-pole low-pass
-tone control, tremolo and reverse echo, then blends with the original dry input.
+the wet path, stereo input passes through the wah, then the drive, then the selected IR, gain, a one-pole tone control (bypassed at Tone 100),
+tremolo and reverse echo, then blends with the original dry input.
 The **CHAIN** page can put tremolo after reverse echo instead. It loads
 with **Sweep Off**, **Drive Off**, **Depth Off** and **Echo Level Off** at
 **100% Mix** with the first embedded IR selected. Convolution adds **no
@@ -54,7 +54,7 @@ large knob editor, not a list.
 | Parameter | Range | Default | Purpose |
 | --- | --- | --- | --- |
 | Gain | −24 to +24 dB | 0 dB | Wet-path level; does not affect dry audio |
-| Tone | 0–100 | 100 | Wet-path low-pass cutoff; 0 = 100 Hz, 100 = 20 kHz, limited below Nyquist |
+| Tone | 0–100 | 100 | Wet-path low-pass; 0 = 100 Hz, 100 = full range (the one-pole is bypassed). Warm and Dark keep the filter |
 | Mix | 0–100% | 100% | Dry/wet blend; 0% passes the input unchanged |
 | Cab | Direct, factory IRs, then your IRs | first IR | Impulse response; Direct = no convolution. Changes crossfade over ~12 ms |
 | Sensitivity | 0–100 | 50 | WAH page: how easily the input opens the filter; does not boost audio gain |
@@ -316,7 +316,9 @@ and subjective guitar voicing still require on-device listening.
 
 Tone displays its logarithmic knob position multiplied by 100, rounded to the
 nearest integer. The midpoint (50) is about 1.41 kHz; only the display changes,
-not the internal 100–20,000 Hz range, DSP, automation mapping, or saved state.
+not the internal 100–20,000 Hz range, automation mapping, or saved state.
+At the top of that range (Tone 100 / 20 kHz) the one-pole is bypassed, so Clean
+is full bandwidth. Any lower Tone, including Warm and Dark, still uses the filter.
 
 Programs: **Clean** (Tone 100), **Warm** (Tone 61 / 2,500 Hz), and **Dark**
 (Tone 39 / 800 Hz), all fully wet with the first IR at 0 dB gain and Sweep Off. Positive
