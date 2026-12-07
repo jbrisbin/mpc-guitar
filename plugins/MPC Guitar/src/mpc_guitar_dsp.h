@@ -59,6 +59,9 @@ void mpc_guitar_reverse_prepare(MpcGuitarDsp*, float* ring, int32_t capacity);
 // Changes fade wet down/up over 10 ms each, clearing reverse history at zero.
 // Drive and driveBlend are 0..100: before the cab, a 250 Hz crossover keeps the
 // lows clean and Blend mixes soft-clipped highs. Drive zero fades to exact bypass.
+// driveModel selects the clip. Only Soft (0) exists; other indexes are Soft too.
+// driveLows is 0 for that split (Clean) and 1 for full-band Soft (Driven).
+// Changing Lows while Drive is on crossfades for 10 ms. Drive Off swaps at once.
 void mpc_guitar_dsp_process(MpcGuitarDsp*, const MpcGuitarIr* ir,
                             const float* const* inputs, float* const* outputs,
                             int numInputs, int numOutputs, int frames,
@@ -67,5 +70,6 @@ void mpc_guitar_dsp_process(MpcGuitarDsp*, const MpcGuitarIr* ir,
                             double tremHz, float tremDepth, double tremPhase,
                             float reverseSeconds, float reverseRepeats,
                             float reverseDuck, float reverseLevel, int tremAfter,
-                            float drive, float driveBlend);
+                            float drive, float driveBlend,
+                            int driveModel, int driveLows);
 }

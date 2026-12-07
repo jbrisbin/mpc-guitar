@@ -121,9 +121,11 @@ class PluginDisplayTest(unittest.TestCase):
 
         dispatch(effect, 0, 0, 0, None, 0)  # effOpen
         try:
-            self.assertEqual(effect.contents.numParams, 15)
+            self.assertEqual(effect.contents.numParams, 17)
             self.assertEqual([text(8, i) for i in (13, 14)], ["Drive", "Blend"])
             self.assertEqual([text(7, i) for i in (13, 14)], ["Off", "100"])
+            self.assertEqual([text(8, i) for i in (15, 16)], ["Model", "Lows"])
+            self.assertEqual([text(7, i) for i in (15, 16)], ["Soft", "Clean"])
             self.assertEqual((text(8, 12), text(7, 12)), ("Trem Position", "Before echo"))
             self.assertEqual(text(8, 4), "Sensitivity")
             self.assertEqual(text(8, 5), "Sweep")
@@ -170,6 +172,7 @@ class PluginDisplayTest(unittest.TestCase):
                 self.assertEqual(text(7, 11), "Off")
                 self.assertEqual(text(7, 12), "Before echo")
                 self.assertEqual([text(7, i) for i in (13, 14)], ["Off", "100"])
+                self.assertEqual([text(7, i) for i in (15, 16)], ["Soft", "Clean"])
 
             # New state preserves both wah values rather than restoring defaults.
             effect.contents.setParameter(effect, 4, 0.73)
@@ -181,6 +184,7 @@ class PluginDisplayTest(unittest.TestCase):
             effect.contents.setParameter(effect, 12, 1)
             effect.contents.setParameter(effect, 13, .6)
             effect.contents.setParameter(effect, 14, .45)
+            effect.contents.setParameter(effect, 16, 1)
             data = ct.c_void_p()
             size = dispatch(effect, 23, 0, 0, ct.byref(data), 0)
             saved = ct.create_string_buffer(ct.string_at(data, size))
@@ -193,6 +197,17 @@ class PluginDisplayTest(unittest.TestCase):
             self.assertEqual([text(7, i) for i in range(8, 12)], ["1/8D Sync", "61", "72", "83"])
             self.assertEqual(text(7, 12), "After echo")
             self.assertEqual([text(7, i) for i in (13, 14)], ["60", "45"])
+            self.assertEqual(text(7, 16), "Driven")
+
+            # A chunk from before Model/Lows existed must not keep a live Driven setting.
+            effect.contents.setParameter(effect, 16, 1)
+            self.assertEqual(text(7, 16), "Driven")
+            drive_only = (struct.pack("<4sII", b"MPCP", 2, 1)
+                          + bytes([5]) + b"drive" + struct.pack("<ffI", 40.0, 0.4, 0))
+            buffer = ct.create_string_buffer(drive_only)
+            self.assertEqual(dispatch(effect, 24, 0, len(drive_only), buffer, 0), 1)
+            self.assertEqual(text(7, 13), "40")
+            self.assertEqual([text(7, i) for i in (15, 16)], ["Soft", "Clean"])
 
             # A 1.5.0-shaped chunk must restore the original order even if
             # this instance is already using the new routing option.
@@ -205,6 +220,7 @@ class PluginDisplayTest(unittest.TestCase):
             self.assertEqual(text(7, 12), "Before echo")
             self.assertEqual((text(7, 7), text(7, 11)), ("71", "63"))
             self.assertEqual([text(7, i) for i in (13, 14)], ["Off", "100"])  # 1.6 states: no drive
+            self.assertEqual([text(7, i) for i in (15, 16)], ["Soft", "Clean"])
 
             # A genuine 1.4.0-shaped chunk retains tremolo and clears reverse,
             # even when loaded into an instance with the echo already active.
