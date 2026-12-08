@@ -104,7 +104,7 @@ python3 vendor/mpc-plugin-builder-sdk/tools/package.py "plugins/MPC Guitar"
 
 For the native library paths, replace `.so` with `.dylib` on macOS; on Windows,
 use `host_sim.exe` and `.dll`. The zip is written to
-`plugins/MPC Guitar/dist/mpc-guitar-1.8.1-mpc.zip`.
+`plugins/MPC Guitar/dist/mpc-guitar-1.9.0-mpc.zip`.
 
 The native VST tests also supply controlled transport inputs to verify free
 tremolo and playhead sync through tempo changes, stops, seeks and reported
@@ -170,7 +170,9 @@ projects, preserve the parameter IDs (`gain`, `tone`, `mix`, `ir`) and their ord
 append new parameters rather than inserting or renaming them. Touch Wah uses
 indices 4–5; tremolo Rate and Depth use 6–7; reverse Time, Repeats, Duck and
 Echo Level use 8–11; CHAIN's Trem Position uses 12 (`trem_position`); DRIVE's
-Drive and Blend use 13–14 (`drive`, `drive_blend`). Legacy
+Drive and Blend use 13–14 (`drive`, `drive_blend`). Model and Lows use 15–16
+(`drive_model`, `drive_lows`): Model is Soft, and Lows Clean is the current
+250 Hz split. Lows Driven runs that same clipper on the full band. Legacy
 states and factory programs use Before echo; new states save either order.
 Switching uses a 10 ms wet fade down/up and clears echo tails, not a seamless
 morph. Detectors and dry audio always use original input. Existing MPC Sample

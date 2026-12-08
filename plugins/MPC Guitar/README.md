@@ -34,7 +34,12 @@ per second of IR at 48 kHz).
 
 Projects save the selected IR by name as well as by position, so adding or
 removing IRs does not switch a project to a different cab. If a project's IR
-is no longer installed, the Cab position it was saved with is used.
+is no longer installed, the Cab position it was saved with is used. Cab, Rate,
+Time, Trem Position and Lows are discrete on the MPC: each click of the knob
+moves one entry, because the skin lists every choice. After you add or remove
+WAVs in `Content/IRs/`, remove and re-add the effect so Cab's step list is
+rewritten to the cabinets that actually loaded. Model stays a single Soft
+choice until more clips are added; a one-entry list is not given a step.
 
 When updating the plugin, keep your IRs: copy `Content/IRs/` out first, or
 replace only the `VST/` folder and the other files rather than the whole
@@ -56,7 +61,7 @@ large knob editor, not a list.
 | Gain | −24 to +24 dB | 0 dB | Wet-path level; does not affect dry audio |
 | Tone | 0–100 | 100 | Wet-path low-pass; 0 = 100 Hz, 100 = full range (the one-pole is bypassed). Warm and Dark keep the filter |
 | Mix | 0–100% | 100% | Dry/wet blend; 0% passes the input unchanged |
-| Cab | Direct, factory IRs, then your IRs | first IR | Impulse response; Direct = no convolution. Changes crossfade over ~12 ms |
+| Cab | Direct, factory IRs, then your IRs | first IR | Impulse response; Direct = no convolution. One Q-Link click selects the next cabinet. Changes crossfade over ~12 ms |
 | Sensitivity | 0–100 | 50 | WAH page: how easily the input opens the filter; does not boost audio gain |
 | Sweep | Off (0)–100 | Off | WAH page: upward filter movement; zero bypasses the wah |
 | Rate | 0.25–16 Hz speeds, then 1/1–1/32 Sync divisions | 2 Hz | TREM page: free speed or playhead-locked note length |
@@ -66,8 +71,10 @@ large knob editor, not a list.
 | Duck | Off (0)–100 | 50 | REVERSE page: incoming guitar suppresses echoes, not direct audio |
 | Echo Level | Off (0)–100 | Off | REVERSE page: echo added within the wet path, before MAIN Mix |
 | Trem Position | Before echo, After echo | Before echo | CHAIN page: pulse the audio captured by reverse, or the complete live + echo output |
-| Drive | Off (0)–100 | Off | DRIVE page: overdrive of the highs only, before the cab; zero bypasses |
-| Blend | 0–100 | 100 | DRIVE page: share of driven highs; 0 leaves the highs clean |
+| Drive | Off (0)–100 | Off | DRIVE page: amount into the selected clip; zero bypasses |
+| Blend | 0–100 | 100 | DRIVE page: share of the driven path; 0 leaves that path clean |
+| Model | Soft | Soft | DRIVE page: which clip. Soft is the current tanh. Further models append |
+| Lows | Clean, Driven | Clean | DRIVE page: Clean keeps the 250 Hz split. Driven runs the clip on the full band |
 
 ### Split-band drive (1.8.0)
 
@@ -88,9 +95,16 @@ still changes level. Use MAIN Gain to trim. Drive and Blend smooth over 10 ms;
 Drive Off fades to an exact bypass. The detectors (wah, duck) still use the
 original input.
 
-Parameters **13–14**, IDs **`drive`** and **`drive_blend`**, are appended. Old
-projects and all factory programs load with Drive Off. The MPC Sample's six
-knobs are unchanged and cannot edit drive.
+Parameters **13–14**, IDs **`drive`** and **`drive_blend`**, then **15–16**,
+IDs **`drive_model`** and **`drive_lows`**, are appended. Old projects and all
+factory programs load with Drive Off, Model Soft, and Lows Clean. The MPC
+Sample's six knobs are unchanged and cannot edit drive.
+
+**1.9.0:** Model and Lows sit on DRIVE Q-Links 15 and 16. Model publishes
+Soft only. Lows Clean is the split above. Lows Driven runs the same clipper
+on the whole signal, with the dry path delayed to match the halfband while
+Drive is on. Changing Lows while Drive is on crossfades for 10 ms. Drive Off
+swaps at once and stays an exact bypass.
 
 **1.8.1:** DRIVE moves to the fifth function key and CHAIN to the sixth, so
 the overview is last. CHAIN's top row now has four narrower cards, Touch Wah →

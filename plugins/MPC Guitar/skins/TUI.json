@@ -617,7 +617,13 @@
                 }
             ]
         },
-        "replacementStrings": [{"key": "Parameter 12", "value": ["Before echo", "After echo"]}],
+        "replacementStrings": [
+            {"key": "Parameter 3", "value": ["Direct", "4x12 Selfish Gene", "4x12 Moonbow", "2x12 Red Spot", "1x10 Beagle 2", "Brutal 01", "Brutal 03"]},
+            {"key": "Parameter 6", "value": ["0.25 Hz", "0.5 Hz", "0.75 Hz", "1 Hz", "1.5 Hz", "2 Hz", "3 Hz", "4 Hz", "6 Hz", "8 Hz", "12 Hz", "16 Hz", "1/1 Sync", "1/2 Sync", "1/4 Sync", "1/8 Sync", "1/8T Sync", "1/16 Sync", "1/16T Sync", "1/32 Sync"]},
+            {"key": "Parameter 8", "value": ["50 ms", "75 ms", "100 ms", "150 ms", "200 ms", "300 ms", "450 ms", "600 ms", "800 ms", "1000 ms", "1500 ms", "2000 ms", "1/2 Sync", "1/2D Sync", "1/2T Sync", "1/4 Sync", "1/4D Sync", "1/4T Sync", "1/8 Sync", "1/8D Sync", "1/8T Sync", "1/16 Sync", "1/16D Sync", "1/16T Sync"]},
+            {"key": "Parameter 12", "value": ["Before echo", "After echo"]},
+            {"key": "Parameter 16", "value": ["Clean", "Driven"]}
+        ],
         "info": {
             "version": 1,
             "type": "CompleteDescription"
@@ -1665,7 +1671,7 @@
                                     },
                                     "type": "Text",
                                     "handleName": "Parameter 0",
-                                    "text": "CRUNCHY HIGHS. TIGHT LOWS."
+                                    "text": "MODEL, THEN DRIVE. OFF BYPASSES."
                                 }
                             },
                             "handle remapping": {
@@ -1745,7 +1751,7 @@
                                 "showWhenDataModelInvalid": "Hide",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "360 220 240 286"
+                                "bounds": "100 220 240 286"
                             }
                         },
                         {
@@ -1774,7 +1780,65 @@
                                 "showWhenDataModelInvalid": "Hide",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "680 220 240 286"
+                                "bounds": "380 220 240 286"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Model",
+                                "type": "pedalUni",
+                                "data": {
+                                    "version": 1,
+                                    "handleName": "Data"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": [
+                                    {
+                                        "key": "Data",
+                                        "value": "Parameter 15"
+                                    }
+                                ]
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "Yes",
+                                "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "660 220 240 286"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Lows",
+                                "type": "pedalUni",
+                                "data": {
+                                    "version": 1,
+                                    "handleName": "Data"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": [
+                                    {
+                                        "key": "Data",
+                                        "value": "Parameter 16"
+                                    }
+                                ]
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "Yes",
+                                "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "940 220 240 286"
                             }
                         },
                         {
@@ -1812,7 +1876,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "372 486 216 24"
+                                "bounds": "112 486 216 24"
                             }
                         },
                         {
@@ -1850,7 +1914,83 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "692 486 216 24"
+                                "bounds": "392 486 216 24"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Model hint",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Regular",
+                                            "height": 15.0
+                                        },
+                                        "colour": "ff665d50",
+                                        "justification": "horizontallyCentred verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Parameter 0",
+                                    "text": "PICK A CLIP"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "672 486 216 24"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "Lows hint",
+                                "type": "Label",
+                                "data": {
+                                    "version": 1,
+                                    "textStyle": {
+                                        "version": 1,
+                                        "font": {
+                                            "version": 1,
+                                            "name": "Titillium Web",
+                                            "style": "Regular",
+                                            "height": 15.0
+                                        },
+                                        "colour": "ff665d50",
+                                        "justification": "horizontallyCentred verticallyCentred",
+                                        "case": "Original"
+                                    },
+                                    "type": "Text",
+                                    "handleName": "Parameter 0",
+                                    "text": "CLEAN = TIGHT LOWS"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "952 486 216 24"
                             }
                         },
                         {
@@ -1932,7 +2072,7 @@
                     ]
                 },
                 "qlinkBoundsData": [
-                    "344 204 592 318"
+                    "84 204 1112 318"
                 ]
             },
             {
@@ -2122,9 +2262,15 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "drive explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "DRIVE · Edit on DRIVE. Clips only the highs, before the cab. Off = bypass."}},
+                            "componentData": {"version": 1, "name": "drive explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "DRIVE · Edit on DRIVE. Lows Clean keeps the low band clean. Off = bypass."}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/6/7/Local/7/chain_stage"]}
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 760 34", "additionalInvalidatingHandles": ["IndexedEnabling/6/7/Local/7/chain_stage"]}
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {"version": 1, "name": "drive model value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 26.0}, "colour": "ff801e35", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Model ]/Parameter 15"}},
+                            "handle remapping": {"version": 1, "map": []},
+                            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "860 420 324 34", "additionalInvalidatingHandles": ["IndexedEnabling/6/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,

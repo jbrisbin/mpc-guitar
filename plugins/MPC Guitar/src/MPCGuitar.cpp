@@ -28,8 +28,10 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -63,6 +65,8 @@ enum ParamIndex
     kTremPosition,   // 0 = before reverse (legacy), 1 = after reverse
     kDrive,          // 0..100: upper-band drive before the cab; zero bypasses
     kDriveBlend,     // 0..100: share of the driven upper band
+    kDriveModel,     // choice: 0 = Soft (the only model in this phase)
+    kDriveLows,      // choice: 0 = Clean (250 Hz split), 1 = Driven (full band)
     kNumParams
 };
 
@@ -192,6 +196,84 @@ std::vector<SourceIr> loadIrs()
     return out;
 }
 
+// The MPC ignores VST integer-step flags (host-contract.md). One Q-Link click
+// advances one choice only when TUI.json replacementStrings lists that many
+// names. Cab's length includes Content/IRs/, known only at load, so the
+// installed skin is rewritten to the live list. Tests pass MPC_GUITAR_SKIN.
+std::string jsonQuoted(const std::string& text)
+{
+    std::string out = "\"";
+    for (unsigned char c : text)
+    {
+        if (c == '"' || c == '\\') { out.push_back('\\'); out.push_back((char)c); }
+        else if (c < 0x20)
+        {
+            char hex[8];
+            std::snprintf(hex, sizeof(hex), "\\u%04x", c);
+            out += hex;
+        }
+        else out.push_back((char)c);
+    }
+    out.push_back('"');
+    return out;
+}
+
+void syncCabSteps(const std::vector<std::string>& names)
+{
+    const char* overridePath = std::getenv("MPC_GUITAR_SKIN");
+    const std::string path = (overridePath != nullptr && overridePath[0] != '\0')
+        ? overridePath
+        : mpc::pluginFolder() + "/Plugin Skins/TUI.json";
+    std::ifstream in(path.c_str(), std::ios::binary);
+    if (!in) return;
+    std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+
+    const size_t key = json.find("\"Parameter 3\"");
+    if (key == std::string::npos) return;
+    const size_t value = json.find("\"value\"", key);
+    if (value == std::string::npos || value > key + 64) return;
+    const size_t open = json.find('[', value);
+    if (open == std::string::npos || open > value + 32) return;
+    bool inString = false, escaped = false;
+    size_t close = std::string::npos;
+    for (size_t i = open; i < json.size(); ++i)
+    {
+        const char c = json[i];
+        if (inString)
+        {
+            if (escaped) escaped = false;
+            else if (c == '\\') escaped = true;
+            else if (c == '"') inString = false;
+            continue;
+        }
+        if (c == '"') inString = true;
+        else if (c == ']') { close = i; break; }
+    }
+    if (close == std::string::npos) return;
+
+    std::string array = "[";
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+        if (i != 0) array += ", ";
+        array += jsonQuoted(names[i]);
+    }
+    array += "]";
+    if (json.compare(open, close - open + 1, array) == 0) return;
+    json.replace(open, close - open + 1, array);
+
+    const std::string temp = path + ".tmp";
+    std::ofstream out(temp.c_str(), std::ios::binary | std::ios::trunc);
+    if (!out) return;
+    out << json;
+    if (!out.good()) { out.close(); std::remove(temp.c_str()); return; }
+    out.close();
+#if defined(_WIN32)
+    std::remove(path.c_str());
+#endif
+    if (std::rename(temp.c_str(), path.c_str()) != 0) std::remove(temp.c_str());
+}
+
 // Extra state: the selected IR's key, so projects find their IR by name even
 // if the Cab list changed (files added or removed) since they were saved.
 constexpr char kStateMagic[4] = {'I', 'R', 'K', '1'};
@@ -230,6 +312,7 @@ public:
             longestSeconds = std::max(longestSeconds, ir.samples.size() / ir.sampleRate);
         }
         const float defaultIr = sources_.empty() ? 0.0f : 1.0f;
+        syncCabSteps(irNames);
         addParam(mpc::choiceParam("ir", "Cab", irNames, (int)defaultIr));
         addParam(mpc::floatParam("wah_sens", "Sensitivity", 0.0f, 100.0f, 50.0f, "", 0));
         addParam(mpc::floatParam("wah_sweep", "Sweep", 0.0f, 100.0f, 0.0f, "", 0));
@@ -252,11 +335,15 @@ public:
         addParam(mpc::choiceParam("trem_position", "Trem Position", {"Before echo", "After echo"}, 0));
         addParam(mpc::floatParam("drive", "Drive", 0.0f, 100.0f, 0.0f, "", 0));
         addParam(mpc::floatParam("drive_blend", "Blend", 0.0f, 100.0f, 100.0f, "", 0));
+        // Appended. Index 0 is Soft, the current clipper. Further models append
+        // to this list; inserting one would renumber saved projects.
+        addParam(mpc::choiceParam("drive_model", "Model", {"Soft"}, 0));
+        addParam(mpc::choiceParam("drive_lows", "Lows", {"Clean", "Driven"}, 0));
 
         // Optional built-in presets (plain values, in parameter order).
-        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f, 0.0f, 100.0f});
-        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f, 0.0f, 100.0f});
-        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f, 0.0f, 100.0f});
+        addProgram("Clean", {0.0f, 20000.0f, 100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f, 0.0f, 100.0f, 0.0f, 0.0f});
+        addProgram("Warm",  {0.0f, 2500.0f,  100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f, 0.0f, 100.0f, 0.0f, 0.0f});
+        addProgram("Dark",  {0.0f, 800.0f,   100.0f, defaultIr, 50.0f, 0.0f, 5.0f, 0.0f, 6.0f, 35.0f, 50.0f, 0.0f, 0.0f, 0.0f, 100.0f, 0.0f, 0.0f});
 
         // Worst-case reverse decay (.75 feedback, two-second slices), plus IR.
         info_.tailSamples = (int)std::ceil((longestSeconds + 120.0) * 96000.0);
@@ -343,7 +430,8 @@ public:
                               get(kGain), get(kTone), get(kMix), get(kWahSensitivity), get(kWahSweep),
                               hz, depth, phase, reverseSeconds_, get(kReverseRepeats),
                               get(kReverseDuck), get(kReverseLevel), getInt(kTremPosition),
-                              get(kDrive), get(kDriveBlend));
+                              get(kDrive), get(kDriveBlend),
+                              getInt(kDriveModel), getInt(kDriveLows));
     }
 
     // HOW TO: react instantly to a parameter change (e.g. recompute coefficients).
@@ -412,7 +500,7 @@ private:
         info.name         = "MPC Guitar";
         info.vendor       = "MPC Guitar Project";   // must match plugin.json "manufacturer"
         info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);   // must match plugin.json "uid"
-        info.version      = 1801;           // 1.8.1.0
+        info.version      = 1900;           // 1.9.0.0
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -452,6 +540,8 @@ static VstIntPtr guitarDispatcher(AEffect* effect, VstInt32 opcode, VstInt32 ind
         plugin->set(kTremPosition, 0.0f);
         plugin->set(kDrive, 0.0f);
         plugin->set(kDriveBlend, 100.0f);
+        plugin->set(kDriveModel, 0.0f);
+        plugin->set(kDriveLows, 0.0f);
     }
     return mpc::detail::dispatcher(effect, opcode, index, value, ptr, opt);
 }

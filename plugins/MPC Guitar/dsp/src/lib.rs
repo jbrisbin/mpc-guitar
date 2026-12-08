@@ -331,7 +331,15 @@ impl Drive {
         (v2, input - core::f32::consts::SQRT_2 * v1 - v2)
     }
 
-    fn process(&mut self, input: [f32; 2], targets: (f32, f32), blend: f32, on: bool) -> [f32; 2] {
+    /// Drop clipper and crossover memory on a voice that has just gone idle.
+    /// Levels are left alone; the next fade copies them.
+    fn park(&mut self) {
+        self.integrators = [[[0.0; 2]; 3]; 2];
+        self.previous = [[0.0; 2]; 2];
+        self.clear_oversample();
+    }
+
+    fn process_split(&mut self, input: [f32; 2], targets: (f32, f32), blend: f32, on: bool) -> [f32; 2] {
         self.gain += self.smoothing * (targets.0 - self.gain);
         self.norm += self.smoothing * (targets.1 - self.norm);
         self.blend += self.smoothing * (blend - self.blend);
@@ -371,8 +379,48 @@ impl Drive {
         output
     }
 
+    /// Soft on the whole signal. The dry path takes the halfband's 16-sample
+    /// delay so Blend stays aligned while Drive is engaged.
+    fn process_full(&mut self, input: [f32; 2], targets: (f32, f32), blend: f32, on: bool) -> [f32; 2] {
+        self.smooth(targets, blend, on);
+        let mut output = input;
+        let delay_i = self.delay_i;
+        for channel in 0..2 {
+            if self.engaged == 0.0 {
+                self.previous[channel] = [(input[channel] * self.gain) as f64, f64::NAN];
+                continue;
+            }
+            self.os_live = true;
+            let clipped = self.oversample_clip(channel, input[channel]);
+            let driven = self.dc_block(channel, clipped);
+            let dry_d = Self::delay_at(&mut self.low_z[channel], delay_i, input[channel]);
+            let shaped = dry_d + self.blend * (driven - dry_d);
+            output[channel] += self.engaged * (shaped - input[channel]);
+        }
+        if self.engaged != 0.0 {
+            self.delay_i = (delay_i + 1) % OS_DELAY;
+        }
+        output
+    }
+
+    #[inline]
+    fn smooth(&mut self, targets: (f32, f32), blend: f32, on: bool) {
+        self.gain += self.smoothing * (targets.0 - self.gain);
+        self.norm += self.smoothing * (targets.1 - self.norm);
+        self.blend += self.smoothing * (blend - self.blend);
+        let engage = if on { 1.0 } else { 0.0 };
+        self.engaged += self.smoothing * (engage - self.engaged);
+        if !on && self.engaged < 1.0e-7 {
+            self.engaged = 0.0;
+        }
+        if self.engaged == 0.0 && self.os_live {
+            self.clear_oversample();
+        }
+    }
+
     /// One-pole high-pass at 15 Hz. Removes clipper DC and leaves the lows,
     /// which never enter this function, alone.
+    #[inline(always)]
     fn dc_block(&mut self, channel: usize, x: f32) -> f32 {
         let y = self.dc_lp[channel] + self.dc_a * (x - self.dc_lp[channel]);
         self.dc_lp[channel] = kill_denormal(y);
@@ -381,6 +429,7 @@ impl Drive {
 
     /// Halfband upsample, ADAA tanh at 2×, halfband downsample. The result is
     /// delayed by `OS_DELAY` base-rate samples and scaled by `norm`.
+    #[inline(always)]
     fn oversample_clip(&mut self, channel: usize, high: f32) -> f32 {
         let gain = self.gain;
         let even = Self::push_fir(&mut self.up[channel], high) * 2.0 * gain;
@@ -392,6 +441,7 @@ impl Drive {
         y * self.norm
     }
 
+    #[inline(always)]
     fn clip_adaa(&mut self, channel: usize, x: f64) -> f32 {
         let [px, pf] = self.previous[channel];
         let f = log_cosh(x);
@@ -405,6 +455,7 @@ impl Drive {
         clipped as f32
     }
 
+    #[inline(always)]
     fn push_fir(hist: &mut [f32; OS_TAPS], sample: f32) -> f32 {
         for i in (1..OS_TAPS).rev() {
             hist[i] = hist[i - 1];
@@ -421,6 +472,121 @@ impl Drive {
         let y = z[index];
         z[index] = sample;
         y
+    }
+}
+
+/// Two Soft voices. Index 0 is Lows Clean (the split clipper). Index 1 is
+/// Lows Driven (the same clipper on the full band). Only the sounding voice
+/// runs. A Lows change while Drive is engaged crossfades for 10 ms, then the
+/// idle voice is parked. Drive Off swaps immediately and stays an exact bypass.
+#[repr(C)]
+struct DrivePair {
+    voices: [Drive; 2],
+    /// 0 = Clean, 1 = Driven. Values in between are the linear crossfade.
+    mix: f32,
+    fade_step: f32,
+}
+
+impl DrivePair {
+    fn prepare(&mut self, sample_rate: f32) {
+        self.voices[0].prepare(sample_rate);
+        self.voices[1].prepare(sample_rate);
+        self.mix = 0.0;
+        self.fade_step = 1.0 / (0.010 * sample_rate);
+    }
+
+    fn reset(&mut self) {
+        self.voices[0].reset();
+        self.voices[1].reset();
+        self.mix = 0.0;
+    }
+
+    /// Steady Clean or Driven is one voice. The crossfade runs only while `mix` is moving.
+    fn process(
+        &mut self,
+        input: [f32; 2],
+        targets: (f32, f32),
+        blend: f32,
+        on: bool,
+        full_band: bool,
+    ) -> [f32; 2] {
+        let target = if full_band { 1.0 } else { 0.0 };
+        // Steady state is one voice and the same call the plugin made before
+        // the selector existed. The crossfade runs only while mix is moving.
+        if self.mix == target {
+            return if target == 0.0 {
+                self.voices[0].process_split(input, targets, blend, on)
+            } else {
+                self.voices[1].process_full(input, targets, blend, on)
+            };
+        }
+        self.process_crossfade(input, targets, blend, on, target)
+    }
+
+    fn process_crossfade(
+        &mut self,
+        input: [f32; 2],
+        targets: (f32, f32),
+        blend: f32,
+        on: bool,
+        target: f32,
+    ) -> [f32; 2] {
+        let active = if self.mix < 0.5 { 0usize } else { 1 };
+        let prev = self.mix;
+        if !on && self.voices[active].engaged == 0.0 {
+            if prev != target {
+                let dest = if target == 0.0 { 0usize } else { 1 };
+                self.voices[dest].engaged = 0.0;
+                self.voices[dest].park();
+            }
+            self.mix = target;
+        } else if prev != target {
+            self.mix = if prev < target {
+                (prev + self.fade_step).min(target)
+            } else {
+                (prev - self.fade_step).max(target)
+            };
+        }
+        let now = self.mix;
+        if prev == 0.0 && now > 0.0 {
+            let (gain, norm, blend, engaged) = {
+                let source = &self.voices[0];
+                (source.gain, source.norm, source.blend, source.engaged)
+            };
+            let dest = &mut self.voices[1];
+            dest.gain = gain;
+            dest.norm = norm;
+            dest.blend = blend;
+            dest.engaged = engaged;
+        } else if prev == 1.0 && now < 1.0 {
+            let (gain, norm, blend, engaged) = {
+                let source = &self.voices[1];
+                (source.gain, source.norm, source.blend, source.engaged)
+            };
+            let dest = &mut self.voices[0];
+            dest.gain = gain;
+            dest.norm = norm;
+            dest.blend = blend;
+            dest.engaged = engaged;
+        }
+        let output = if now == 0.0 {
+            self.voices[0].process_split(input, targets, blend, on)
+        } else if now == 1.0 {
+            self.voices[1].process_full(input, targets, blend, on)
+        } else {
+            let clean = self.voices[0].process_split(input, targets, blend, on);
+            let driven = self.voices[1].process_full(input, targets, blend, on);
+            [
+                clean[0] + now * (driven[0] - clean[0]),
+                clean[1] + now * (driven[1] - clean[1]),
+            ]
+        };
+        if now == 0.0 && prev != 0.0 {
+            self.voices[1].park();
+        } else if now == 1.0 && prev != 1.0 {
+            self.voices[0].park();
+        }
+        output
     }
 }
 
@@ -626,7 +792,7 @@ pub struct MpcGuitarDsp {
     gain: f32,
     mix: f32,
     wah: TouchWah,
-    drive: Drive,
+    drive: DrivePair,
     trem_phase: f64,
     trem_gain: f64,
     reverse: ReverseEcho,
@@ -1283,6 +1449,10 @@ pub unsafe extern "C" fn mpc_guitar_reverse_prepare(
 /// amounts are 0..100. Bind history with mpc_guitar_reverse_prepare to enable it.
 /// `trem_after` is 0 for the original order, 1 to pulse the complete echo output.
 /// `drive` and `drive_blend` are 0..100; Drive zero fades to exact bypass.
+/// `drive_model` selects the clip. Phase 1 publishes only Soft, so every index
+/// is Soft. `drive_lows` is 0 for the 250 Hz split (Clean) and nonzero for
+/// full-band Soft (Driven). A Lows change while Drive is on crossfades for
+/// 10 ms. Drive Off swaps Lows immediately.
 /// The SDK shell guarantees these contracts. No slices are formed over audio
 /// buffers: simultaneous Rust input/output references would forbid in-place use.
 #[unsafe(no_mangle)]
@@ -1309,7 +1479,10 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
     trem_after: i32,
     drive: f32,
     drive_blend: f32,
+    drive_model: i32,
+    drive_lows: i32,
 ) {
+    let _ = drive_model; // Only Soft exists. The index is accepted so the ABI can grow by appending.
     enable_flush_to_zero();
     let state = unsafe { &mut *state };
     let drive_targets = Drive::targets(drive);
@@ -1477,9 +1650,18 @@ pub unsafe extern "C" fn mpc_guitar_dsp_process(
         }
 
         let wah = state.wah.process(dry, target_sensitivity, target_sweep);
-        let driven = state
-            .drive
-            .process(wah, drive_targets, drive_blend * 0.01, drive > 0.0);
+        let drive_on = drive > 0.0;
+        let drive_blend = drive_blend * 0.01;
+        let full_band = drive_lows != 0;
+        // Keep the steady Clean clipper in this function, which is where it
+        // was before the selector. A Lows change goes through the crossfade.
+        let driven = if !full_band && state.drive.mix == 0.0 {
+            state.drive.voices[0].process_split(wah, drive_targets, drive_blend, drive_on)
+        } else if full_band && state.drive.mix == 1.0 {
+            state.drive.voices[1].process_full(wah, drive_targets, drive_blend, drive_on)
+        } else {
+            state.drive.process(wah, drive_targets, drive_blend, drive_on, full_band)
+        };
         let convolved = state.convolve(driven, &requested);
         let target_trem = 1.0 - trem_depth as f64 * 0.005 * (1.0 - oscillator_cos);
         state.trem_gain += trem_smoothing * (target_trem - state.trem_gain);
@@ -1560,6 +1742,7 @@ mod tests {
         irs: Vec<MpcGuitarIr>,
         wah: (f32, f32),
         drive: (f32, f32),
+        drive_lows: i32,
     }
 
     impl Harness {
@@ -1605,6 +1788,7 @@ mod tests {
                 irs: prepared,
                 wah: (50.0, 0.0),
                 drive: (0.0, 100.0),
+                drive_lows: 0,
             }
         }
 
@@ -1655,6 +1839,8 @@ mod tests {
                         0,
                         self.drive.0,
                         self.drive.1,
+                        0,
+                        self.drive_lows,
                     );
                 }
                 start += n;
@@ -2425,6 +2611,8 @@ mod tests {
                         trem_after,
                         0.0,
                         100.0,
+                        0,
+                        0,
                     );
                 }
             }
@@ -2438,6 +2626,193 @@ mod tests {
         assert!(idle > 0.45, "idle order change dipped to {idle}");
         let live = run(80.0, true);
         assert!(live < 0.05, "a sounding echo should still mute, min {live}");
+    }
+
+    #[test]
+    fn soft_clean_vector_checksum() {
+        let sr = 48_000.0_f32;
+        let mut h = Harness::new(sr, 0.0, 100.0, &[]);
+        h.drive = (73.0, 40.0);
+        let n = 4096;
+        let mut left: Vec<f32> = (0..n)
+            .map(|i| {
+                let t = i as f32 / sr;
+                0.22 * (2.0 * std::f32::consts::PI * 440.0 * t).sin()
+                    + 0.07 * (2.0 * std::f32::consts::PI * 180.0 * t).sin()
+            })
+            .collect();
+        let mut right = left.clone();
+        h.process(None, &mut left, &mut right, &[128], (0.0, 20_000.0, 100.0));
+        let sum = left
+            .iter()
+            .chain(&right)
+            .fold(0u64, |acc, sample| acc.wrapping_add(sample.to_bits() as u64));
+        assert_eq!(sum, 17_204_412_224_812, "Soft+Clean drifted from main");
+    }
+
+    #[test]
+    fn drive_off_swaps_lows_without_leaving_the_input() {
+        let sr = 48_000.0_f32;
+        let n = 2048;
+        let mut h = Harness::new(sr, 0.0, 100.0, &[]);
+        h.drive = (0.0, 100.0);
+        let mut left: Vec<f32> = (0..n).map(|i| 0.3 * (i as f32 * 0.05).sin()).collect();
+        let mut right = left.clone();
+        let input = left.clone();
+        h.process(
+            None,
+            &mut left[..512],
+            &mut right[..512],
+            &[128],
+            (0.0, 20_000.0, 100.0),
+        );
+        h.drive_lows = 1;
+        h.process(
+            None,
+            &mut left[512..],
+            &mut right[512..],
+            &[64],
+            (0.0, 20_000.0, 100.0),
+        );
+        assert_eq!(left, input);
+        assert_eq!(right, input);
+    }
+
+    #[test]
+    fn lows_crossfade_step_stays_near_the_engage_fade() {
+        let sr = 48_000.0_f32;
+        let n = (0.20 * sr) as usize;
+        let sine = |i: usize| 0.25 * (core::f32::consts::TAU * 1000.0 * i as f32 / sr).sin();
+        let max_step = |samples: &[f32]| {
+            samples
+                .windows(2)
+                .map(|pair| (pair[1] - pair[0]).abs())
+                .fold(0.0_f32, f32::max)
+        };
+        let mut engage = Harness::new(sr, 0.0, 100.0, &[]);
+        let mut left: Vec<f32> = (0..n).map(sine).collect();
+        let mut right = left.clone();
+        engage.drive = (0.0, 100.0);
+        engage.process(
+            None,
+            &mut left[..n / 2],
+            &mut right[..n / 2],
+            &[128],
+            (0.0, 20_000.0, 100.0),
+        );
+        engage.drive = (100.0, 100.0);
+        engage.process(
+            None,
+            &mut left[n / 2..],
+            &mut right[n / 2..],
+            &[128],
+            (0.0, 20_000.0, 100.0),
+        );
+        let engage_step = max_step(&left[n / 2 - 64..n / 2 + (0.02 * sr) as usize]);
+
+        let mut switched = Harness::new(sr, 0.0, 100.0, &[]);
+        let mut left: Vec<f32> = (0..n).map(sine).collect();
+        let mut right = left.clone();
+        switched.drive = (100.0, 100.0);
+        switched.process(
+            None,
+            &mut left[..n / 2],
+            &mut right[..n / 2],
+            &[128],
+            (0.0, 20_000.0, 100.0),
+        );
+        switched.drive_lows = 1;
+        switched.process(
+            None,
+            &mut left[n / 2..],
+            &mut right[n / 2..],
+            &[128],
+            (0.0, 20_000.0, 100.0),
+        );
+        let switch_step = max_step(&left[n / 2 - 64..n / 2 + (0.02 * sr) as usize]);
+        assert!(
+            switch_step <= engage_step * 2.0 + 1.0e-4,
+            "Lows step {switch_step} exceeds engage step {engage_step} by more than 6 dB"
+        );
+        assert!(left.iter().all(|sample| sample.is_finite()));
+    }
+
+    #[test]
+    fn driven_soft_clips_the_low_band_and_settles_on_the_full_band_voice() {
+        let sr = 48_000.0_f32;
+        let distortion = |hz: f32, lows: i32| {
+            let mut h = Harness::new(sr, 0.0, 100.0, &[]);
+            h.drive = (100.0, 100.0);
+            h.drive_lows = lows;
+            let mut left: Vec<f32> = (0..24_000)
+                .map(|i| 0.3 * (core::f32::consts::TAU * hz * i as f32 / sr).sin())
+                .collect();
+            let mut right = left.clone();
+            h.process(None, &mut left, &mut right, &[128], (0.0, 20_000.0, 100.0));
+            // Four exact cycles so spectral leakage is not counted as distortion.
+            let cycle = (sr / hz) as usize;
+            let y = &left[left.len() - 4 * cycle..];
+            let origin = left.len() - 4 * cycle;
+            let w = |n: usize| core::f32::consts::TAU * hz * (n + origin) as f32 / sr;
+            let m = y.len() as f32;
+            let a = y.iter().enumerate().map(|(n, v)| v * w(n).sin()).sum::<f32>() * 2.0 / m;
+            let b = y.iter().enumerate().map(|(n, v)| v * w(n).cos()).sum::<f32>() * 2.0 / m;
+            let residual = y
+                .iter()
+                .enumerate()
+                .map(|(n, v)| (v - a * w(n).sin() - b * w(n).cos()).powi(2))
+                .sum::<f32>()
+                / m;
+            (residual / ((a * a + b * b) / 2.0)).sqrt()
+        };
+        let clean_low = distortion(80.0, 0);
+        let driven_low = distortion(80.0, 1);
+        assert!(clean_low < 0.03, "Clean lows must stay clean: {clean_low}");
+        assert!(driven_low > 0.2, "Driven lows must clip: {driven_low}");
+
+        let n = 12_000;
+        let sine = |i: usize| 0.25 * (core::f32::consts::TAU * 1000.0 * i as f32 / sr).sin();
+        let mut steady = Harness::new(sr, 0.0, 100.0, &[]);
+        steady.drive = (80.0, 100.0);
+        steady.drive_lows = 1;
+        let mut steady_l: Vec<f32> = (0..n).map(sine).collect();
+        let mut steady_r = steady_l.clone();
+        steady.process(
+            None,
+            &mut steady_l,
+            &mut steady_r,
+            &[128],
+            (0.0, 20_000.0, 100.0),
+        );
+
+        let mut faded = Harness::new(sr, 0.0, 100.0, &[]);
+        faded.drive = (80.0, 100.0);
+        let mut faded_l: Vec<f32> = (0..n).map(sine).collect();
+        let mut faded_r = faded_l.clone();
+        faded.process(
+            None,
+            &mut faded_l[..4000],
+            &mut faded_r[..4000],
+            &[128],
+            (0.0, 20_000.0, 100.0),
+        );
+        faded.drive_lows = 1;
+        faded.process(
+            None,
+            &mut faded_l[4000..],
+            &mut faded_r[4000..],
+            &[128],
+            (0.0, 20_000.0, 100.0),
+        );
+        let err = faded_l[10_000..]
+            .iter()
+            .zip(&steady_l[10_000..])
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0_f32, f32::max);
+        assert!(
+            err < 1.0e-3,
+            "settled Driven voice differs from a voice that was Driven throughout: {err}"
+        );
     }
 
     #[test]

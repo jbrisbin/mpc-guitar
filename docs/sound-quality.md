@@ -247,4 +247,4 @@ Each item keeps UID `JGZ1` and the existing parameter IDs and order. None of the
 
 ### What would risk saved state
 
-Do not rename or reorder `gain`, `tone`, `mix`, `ir`, `wah_sens`, `wah_sweep`, `trem_rate`, `trem_depth`, `reverse_time`, `reverse_repeats`, `reverse_duck`, `reverse_level`, `trem_position`, `drive`, `drive_blend`. Do not insert a choice into `trem_rate` or `reverse_time`; append it. Do not change UID `JGZ1`. Items 4, 5, 6 and 8 change audio for some saved settings and are marked in the table. None of them change the chunk layout.
+Do not rename or reorder `gain`, `tone`, `mix`, `ir`, `wah_sens`, `wah_sweep`, `trem_rate`, `trem_depth`, `reverse_time`, `reverse_repeats`, `reverse_duck`, `reverse_level`, `trem_position`, `drive`, `drive_blend`. Do not insert a choice into `trem_rate` or `reverse_time`; append it. Do not change UID `JGZ1`. Items 4, 5, 6 and 8 change audio for some saved settings and are marked in the table. None of them change the chunk layout. Selectable drive models are specified in [drive-models.md](drive-models.md). Phase 1 appends `drive_model` and `drive_lows` after `drive_blend`. Soft + Lows Clean is this clipper.

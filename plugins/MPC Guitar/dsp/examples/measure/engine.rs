@@ -28,6 +28,10 @@ pub struct Params {
     pub trem_after: i32,
     pub drive: f32,
     pub drive_blend: f32,
+    /// 0 = Soft. Phase 1 has no other model.
+    pub drive_model: i32,
+    /// 0 = Clean (split), 1 = Driven (full-band Soft).
+    pub drive_lows: i32,
 }
 
 impl Default for Params {
@@ -48,6 +52,8 @@ impl Default for Params {
             trem_after: 0,
             drive: 0.0,
             drive_blend: 100.0,
+            drive_model: 0,
+            drive_lows: 0,
         }
     }
 }
@@ -229,6 +235,8 @@ impl Engine {
                 params.trem_after,
                 params.drive,
                 params.drive_blend,
+                params.drive_model,
+                params.drive_lows,
             );
         }
     }
