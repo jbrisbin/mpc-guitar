@@ -104,6 +104,100 @@ class PluginDisplayTest(unittest.TestCase):
                         self.assertTrue(component["data"]["handleName"])
                 pending.extend(node.values())
 
+    def test_choice_detent_lands_on_the_adjacent_choice(self):
+        # The MPC ignores VST step flags. replacementStrings is what makes one
+        # Q-Link click equal one choice: the host sets k/(N-1).
+        skin = Path(__file__).resolve().parents[1] / "plugins/MPC Guitar/skins/TUI.json"
+        replacements = {entry["key"]: entry["value"] for entry in
+                        json.loads(skin.read_text())["pageData"]["replacementStrings"]}
+        library = ct.CDLL(str(LIBRARY))
+        host = Dispatcher(lambda effect, opcode, index, value, ptr, opt: 2400 if opcode == 1 else 0)
+        library.VSTPluginMain.argtypes = [Dispatcher]
+        library.VSTPluginMain.restype = EffectPtr
+        effect = library.VSTPluginMain(host)
+        dispatch = effect.contents.dispatcher
+
+        def display(index):
+            buffer = ct.create_string_buffer(64)
+            dispatch(effect, 7, index, 0, buffer, 0)
+            return buffer.value.decode()
+
+        class Properties(ct.Structure):
+            _fields_ = [("stepFloat", ct.c_float), ("smallStepFloat", ct.c_float),
+                        ("largeStepFloat", ct.c_float), ("label", ct.c_char * 64),
+                        ("flags", ct.c_int32), ("minInteger", ct.c_int32),
+                        ("maxInteger", ct.c_int32), ("stepInteger", ct.c_int32),
+                        ("largeStepInteger", ct.c_int32), ("shortLabel", ct.c_char * 8),
+                        ("displayIndex", ct.c_int16), ("category", ct.c_int16),
+                        ("numParametersInCategory", ct.c_int16), ("reserved", ct.c_int16),
+                        ("categoryLabel", ct.c_char * 24), ("future", ct.c_char * 16)]
+
+        dispatch(effect, 0, 0, 0, None, 0)
+        try:
+            # Gain stays continuous: a fractional knob position is kept.
+            effect.contents.setParameter(effect, 0, 0.33)
+            self.assertAlmostEqual(effect.contents.getParameter(effect, 0), 0.33, places=5)
+            gain = Properties()
+            self.assertEqual(dispatch(effect, 56, 0, 0, ct.byref(gain), 0), 1)
+            self.assertEqual(gain.flags & (1 << 3), 0)
+
+            for index, key in [(3, "Parameter 3"), (6, "Parameter 6"), (8, "Parameter 8"),
+                               (12, "Parameter 12"), (16, "Parameter 16")]:
+                choices = replacements[key]
+                count = len(choices)
+                self.assertGreaterEqual(count, 2)
+                props = Properties()
+                self.assertEqual(dispatch(effect, 56, index, 0, ct.byref(props), 0), 1)
+                self.assertEqual(props.flags & ((1 << 1) | (1 << 3)), (1 << 1) | (1 << 3))
+                self.assertEqual((props.minInteger, props.maxInteger, props.stepInteger), (0, count - 1, 1))
+                for choice in range(count):
+                    position = choice / (count - 1)
+                    effect.contents.setParameter(effect, index, position)
+                    self.assertEqual(display(index), choices[choice])
+                    self.assertAlmostEqual(effect.contents.getParameter(effect, index), position, places=5)
+                    if choice + 1 < count:
+                        effect.contents.setParameter(effect, index, (choice + 1) / (count - 1))
+                        self.assertEqual(display(index), choices[choice + 1])
+                        effect.contents.setParameter(effect, index, position)
+                        self.assertEqual(display(index), choices[choice])
+
+            # One published drive model: every knob position is Soft, and the
+            # skin does not invent a second step.
+            self.assertNotIn("Parameter 15", replacements)
+            for position in (0.0, 0.5, 1.0):
+                effect.contents.setParameter(effect, 15, position)
+                self.assertEqual(display(15), "Soft")
+                self.assertAlmostEqual(effect.contents.getParameter(effect, 15), position, places=5)
+        finally:
+            dispatch(effect, 1, 0, 0, None, 0)
+
+    def test_user_irs_rewrite_the_installed_cab_step_list(self):
+        source = Path(__file__).resolve().parents[1] / "plugins/MPC Guitar/skins/TUI.json"
+        with tempfile.TemporaryDirectory() as folder:
+            skin = Path(folder) / "TUI.json"
+            page = json.loads(source.read_text())
+            for entry in page["pageData"]["replacementStrings"]:
+                if entry["key"] == "Parameter 3":
+                    entry["value"] = ["Direct", "Stale"]
+            skin.write_text(json.dumps(page))
+            os.environ["MPC_GUITAR_SKIN"] = str(skin)
+            try:
+                library = ct.CDLL(str(LIBRARY))
+                host = Dispatcher(lambda effect, opcode, index, value, ptr, opt: 2400 if opcode == 1 else 0)
+                library.VSTPluginMain.argtypes = [Dispatcher]
+                library.VSTPluginMain.restype = EffectPtr
+                effect = library.VSTPluginMain(host)
+                dispatch = effect.contents.dispatcher
+                dispatch(effect, 1, 0, 0, None, 0)
+            finally:
+                os.environ.pop("MPC_GUITAR_SKIN", None)
+            updated = {entry["key"]: entry["value"] for entry in
+                       json.loads(skin.read_text())["pageData"]["replacementStrings"]}
+            factory = json.loads(source.read_text())["pageData"]["replacementStrings"]
+            expected = next(entry["value"] for entry in factory if entry["key"] == "Parameter 3")
+            self.assertEqual(updated["Parameter 3"], expected)
+            self.assertEqual(updated["Parameter 16"], ["Clean", "Driven"])
+
     def test_tone_scale_preserves_presets_and_existing_state(self):
         library = ct.CDLL(str(LIBRARY))
         host = Dispatcher(lambda effect, opcode, index, value, ptr, opt: 2400 if opcode == 1 else 0)

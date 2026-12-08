@@ -34,7 +34,12 @@ per second of IR at 48 kHz).
 
 Projects save the selected IR by name as well as by position, so adding or
 removing IRs does not switch a project to a different cab. If a project's IR
-is no longer installed, the Cab position it was saved with is used.
+is no longer installed, the Cab position it was saved with is used. Cab, Rate,
+Time, Trem Position and Lows are discrete on the MPC: each click of the knob
+moves one entry, because the skin lists every choice. After you add or remove
+WAVs in `Content/IRs/`, remove and re-add the effect so Cab's step list is
+rewritten to the cabinets that actually loaded. Model stays a single Soft
+choice until more clips are added; a one-entry list is not given a step.
 
 When updating the plugin, keep your IRs: copy `Content/IRs/` out first, or
 replace only the `VST/` folder and the other files rather than the whole
@@ -56,7 +61,7 @@ large knob editor, not a list.
 | Gain | −24 to +24 dB | 0 dB | Wet-path level; does not affect dry audio |
 | Tone | 0–100 | 100 | Wet-path low-pass; 0 = 100 Hz, 100 = full range (the one-pole is bypassed). Warm and Dark keep the filter |
 | Mix | 0–100% | 100% | Dry/wet blend; 0% passes the input unchanged |
-| Cab | Direct, factory IRs, then your IRs | first IR | Impulse response; Direct = no convolution. Changes crossfade over ~12 ms |
+| Cab | Direct, factory IRs, then your IRs | first IR | Impulse response; Direct = no convolution. One Q-Link click selects the next cabinet. Changes crossfade over ~12 ms |
 | Sensitivity | 0–100 | 50 | WAH page: how easily the input opens the filter; does not boost audio gain |
 | Sweep | Off (0)–100 | Off | WAH page: upward filter movement; zero bypasses the wah |
 | Rate | 0.25–16 Hz speeds, then 1/1–1/32 Sync divisions | 2 Hz | TREM page: free speed or playhead-locked note length |

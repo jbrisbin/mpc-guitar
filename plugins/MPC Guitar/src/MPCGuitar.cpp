@@ -28,8 +28,10 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -194,6 +196,84 @@ std::vector<SourceIr> loadIrs()
     return out;
 }
 
+// The MPC ignores VST integer-step flags (host-contract.md). One Q-Link click
+// advances one choice only when TUI.json replacementStrings lists that many
+// names. Cab's length includes Content/IRs/, known only at load, so the
+// installed skin is rewritten to the live list. Tests pass MPC_GUITAR_SKIN.
+std::string jsonQuoted(const std::string& text)
+{
+    std::string out = "\"";
+    for (unsigned char c : text)
+    {
+        if (c == '"' || c == '\\') { out.push_back('\\'); out.push_back((char)c); }
+        else if (c < 0x20)
+        {
+            char hex[8];
+            std::snprintf(hex, sizeof(hex), "\\u%04x", c);
+            out += hex;
+        }
+        else out.push_back((char)c);
+    }
+    out.push_back('"');
+    return out;
+}
+
+void syncCabSteps(const std::vector<std::string>& names)
+{
+    const char* overridePath = std::getenv("MPC_GUITAR_SKIN");
+    const std::string path = (overridePath != nullptr && overridePath[0] != '\0')
+        ? overridePath
+        : mpc::pluginFolder() + "/Plugin Skins/TUI.json";
+    std::ifstream in(path.c_str(), std::ios::binary);
+    if (!in) return;
+    std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+
+    const size_t key = json.find("\"Parameter 3\"");
+    if (key == std::string::npos) return;
+    const size_t value = json.find("\"value\"", key);
+    if (value == std::string::npos || value > key + 64) return;
+    const size_t open = json.find('[', value);
+    if (open == std::string::npos || open > value + 32) return;
+    bool inString = false, escaped = false;
+    size_t close = std::string::npos;
+    for (size_t i = open; i < json.size(); ++i)
+    {
+        const char c = json[i];
+        if (inString)
+        {
+            if (escaped) escaped = false;
+            else if (c == '\\') escaped = true;
+            else if (c == '"') inString = false;
+            continue;
+        }
+        if (c == '"') inString = true;
+        else if (c == ']') { close = i; break; }
+    }
+    if (close == std::string::npos) return;
+
+    std::string array = "[";
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+        if (i != 0) array += ", ";
+        array += jsonQuoted(names[i]);
+    }
+    array += "]";
+    if (json.compare(open, close - open + 1, array) == 0) return;
+    json.replace(open, close - open + 1, array);
+
+    const std::string temp = path + ".tmp";
+    std::ofstream out(temp.c_str(), std::ios::binary | std::ios::trunc);
+    if (!out) return;
+    out << json;
+    if (!out.good()) { out.close(); std::remove(temp.c_str()); return; }
+    out.close();
+#if defined(_WIN32)
+    std::remove(path.c_str());
+#endif
+    if (std::rename(temp.c_str(), path.c_str()) != 0) std::remove(temp.c_str());
+}
+
 // Extra state: the selected IR's key, so projects find their IR by name even
 // if the Cab list changed (files added or removed) since they were saved.
 constexpr char kStateMagic[4] = {'I', 'R', 'K', '1'};
@@ -232,6 +312,7 @@ public:
             longestSeconds = std::max(longestSeconds, ir.samples.size() / ir.sampleRate);
         }
         const float defaultIr = sources_.empty() ? 0.0f : 1.0f;
+        syncCabSteps(irNames);
         addParam(mpc::choiceParam("ir", "Cab", irNames, (int)defaultIr));
         addParam(mpc::floatParam("wah_sens", "Sensitivity", 0.0f, 100.0f, 50.0f, "", 0));
         addParam(mpc::floatParam("wah_sweep", "Sweep", 0.0f, 100.0f, 0.0f, "", 0));
