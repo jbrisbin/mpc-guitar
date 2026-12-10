@@ -104,7 +104,7 @@ python3 vendor/mpc-plugin-builder-sdk/tools/package.py "plugins/MPC Guitar"
 
 For the native library paths, replace `.so` with `.dylib` on macOS; on Windows,
 use `host_sim.exe` and `.dll`. The zip is written to
-`plugins/MPC Guitar/dist/mpc-guitar-1.8.1-mpc.zip`.
+`plugins/MPC Guitar/dist/mpc-guitar-1.9.1-mpc.zip`.
 
 The native VST tests also supply controlled transport inputs to verify free
 tremolo and playhead sync through tempo changes, stops, seeks and reported
