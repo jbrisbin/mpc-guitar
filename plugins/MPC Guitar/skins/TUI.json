@@ -20,19 +20,19 @@
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "trem title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Data", "text": "Tremolo"}},
+                                "componentData": {"version": 1, "name": "trem title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Data", "text": "Tremolo"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "12 4 312 40"}
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "rate value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "Parameter 6"}},
+                                "componentData": {"version": 1, "name": "rate value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "Parameter 6"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "12 46 156 34"}
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "depth value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Depth ]/Parameter 7"}},
+                                "componentData": {"version": 1, "name": "depth value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Depth ]/Parameter 7"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "180 46 144 34"}
                             },
@@ -60,19 +60,19 @@
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "reverse title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Data", "text": "Reverse"}},
+                                "componentData": {"version": 1, "name": "reverse title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Data", "text": "Reverse"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "12 4 312 40"}
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "time value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "Parameter 8"}},
+                                "componentData": {"version": 1, "name": "time value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "Parameter 8"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "12 46 156 34"}
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "echo value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Level ]/Parameter 11"}},
+                                "componentData": {"version": 1, "name": "echo value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Level ]/Parameter 11"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "180 46 144 34"}
                             },
@@ -104,7 +104,7 @@
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "before caption", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 28.0}, "colour": "ff801e35", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Data", "text": "Before echo · original"}},
+                                "componentData": {"version": 1, "name": "before caption", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 28.0}, "colour": "ffe25570", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Data", "text": "Before echo · original"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "8 0 392 56"}
                             },
@@ -116,7 +116,7 @@
                             },
                             {
                                 "version": 2,
-                                "componentData": {"version": 1, "name": "after caption", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 28.0}, "colour": "ff801e35", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Data", "text": "After echo · pulse tails"}},
+                                "componentData": {"version": 1, "name": "after caption", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 28.0}, "colour": "ffe25570", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Data", "text": "After echo · pulse tails"}},
                                 "handle remapping": {"version": 1, "map": []},
                                 "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "432 0 392 56"}
                             },
@@ -227,7 +227,7 @@
                                                 "style": "Bold",
                                                 "height": 28.0
                                             },
-                                            "colour": "ff282825",
+                                            "colour": "ffeceae4",
                                             "justification": "horizontallyCentred verticallyCentred",
                                             "case": "Original"
                                         },
@@ -292,7 +292,7 @@
                                                 "style": "Bold",
                                                 "height": 32.0
                                             },
-                                            "colour": "ff801e35",
+                                            "colour": "ffe25570",
                                             "justification": "horizontallyCentred verticallyCentred",
                                             "case": "Original"
                                         },
@@ -402,7 +402,7 @@
                                                 "style": "Bold",
                                                 "height": 28.0
                                             },
-                                            "colour": "ff282825",
+                                            "colour": "ffeceae4",
                                             "justification": "horizontallyCentred verticallyCentred",
                                             "case": "Original"
                                         },
@@ -467,7 +467,7 @@
                                                 "style": "Bold",
                                                 "height": 32.0
                                             },
-                                            "colour": "ff801e35",
+                                            "colour": "ffe25570",
                                             "justification": "horizontallyCentred verticallyCentred",
                                             "case": "Original"
                                         },
@@ -635,12 +635,12 @@
                         "version": 1,
                         "focussed": {
                             "version": 1,
-                            "colour": "ffede1c9",
+                            "colour": "ff121417",
                             "image": "background.png"
                         },
                         "unfocussed": {
                             "version": 1,
-                            "colour": "ffede1c9",
+                            "colour": "ff121417",
                             "image": "background.png"
                         }
                     },
@@ -658,7 +658,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0},
-                                        "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"
+                                        "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text",
                                     "handleName": "Parameter 0",
@@ -694,7 +694,7 @@
                                             "style": "Regular",
                                             "height": 18.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "left verticallyCentred",
                                         "case": "Original"
                                     },
@@ -732,7 +732,7 @@
                                             "style": "Bold",
                                             "height": 24.0
                                         },
-                                        "colour": "ff801e35",
+                                        "colour": "ffe25570",
                                         "justification": "right verticallyCentred",
                                         "case": "Original"
                                     },
@@ -770,7 +770,7 @@
                                             "style": "Regular",
                                             "height": 16.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "right verticallyCentred",
                                         "case": "Original"
                                     },
@@ -837,7 +837,7 @@
                                             "style": "Regular",
                                             "height": 15.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
                                         "case": "Original"
                                     },
@@ -904,7 +904,7 @@
                                             "style": "Regular",
                                             "height": 15.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
                                         "case": "Original"
                                     },
@@ -971,7 +971,7 @@
                                             "style": "Regular",
                                             "height": 15.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1038,7 +1038,7 @@
                                             "style": "Regular",
                                             "height": 15.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1076,7 +1076,7 @@
                                             "style": "Regular",
                                             "height": 16.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "left verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1114,7 +1114,7 @@
                                             "style": "Regular",
                                             "height": 16.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "right verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1152,8 +1152,8 @@
                     "actions": [],
                     "backgroundData": {
                         "version": 1,
-                        "focussed": { "version": 1, "colour": "ffede1c9", "image": "background.png" },
-                        "unfocussed": { "version": 1, "colour": "ffede1c9", "image": "background.png" }
+                        "focussed": { "version": 1, "colour": "ff121417", "image": "background.png" },
+                        "unfocussed": { "version": 1, "colour": "ff121417", "image": "background.png" }
                     },
                     "ignoreMousePresses": false,
                     "disableCoarseDataWheel": false,
@@ -1164,7 +1164,7 @@
                                 "version": 1, "name": "title", "type": "Label",
                                 "data": {
                                     "version": 1,
-                                    "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"},
+                                    "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"},
                                     "type": "Text", "handleName": "Parameter 0", "text": "TOUCH WAH"
                                 }
                             },
@@ -1183,7 +1183,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 18.0 },
-                                        "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "PICK HARDER. OPEN UP."
                                 }
@@ -1203,7 +1203,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0 },
-                                        "colour": "ff801e35", "justification": "right verticallyCentred", "case": "Original"
+                                        "colour": "ffe25570", "justification": "right verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "MPC GUITAR"
                                 }
@@ -1247,7 +1247,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
-                                        "colour": "ff665d50", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "HOW EASILY IT OPENS"
                                 }
@@ -1267,7 +1267,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
-                                        "colour": "ff665d50", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "0 = OFF / TURN UP TO WAH"
                                 }
@@ -1287,7 +1287,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
-                                        "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "DRY/WET MIX STAYS ON MAIN"
                                 }
@@ -1307,7 +1307,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
-                                        "colour": "ff665d50", "justification": "right verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "right verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "DRAG TO ADJUST / DOUBLE-TAP TO EDIT"
                                 }
@@ -1332,8 +1332,8 @@
                     "actions": [],
                     "backgroundData": {
                         "version": 1,
-                        "focussed": { "version": 1, "colour": "ffede1c9", "image": "background.png" },
-                        "unfocussed": { "version": 1, "colour": "ffede1c9", "image": "background.png" }
+                        "focussed": { "version": 1, "colour": "ff121417", "image": "background.png" },
+                        "unfocussed": { "version": 1, "colour": "ff121417", "image": "background.png" }
                     },
                     "ignoreMousePresses": false,
                     "disableCoarseDataWheel": false,
@@ -1344,7 +1344,7 @@
                                 "version": 1, "name": "title", "type": "Label",
                                 "data": {
                                     "version": 1,
-                                    "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"},
+                                    "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"},
                                     "type": "Text", "handleName": "Parameter 0", "text": "STEREO TREMOLO"
                                 }
                             },
@@ -1363,7 +1363,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 18.0 },
-                                        "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "FREE TO PULSE. LOCK TO THE BEAT."
                                 }
@@ -1383,7 +1383,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0 },
-                                        "colour": "ff801e35", "justification": "right verticallyCentred", "case": "Original"
+                                        "colour": "ffe25570", "justification": "right verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "MPC GUITAR"
                                 }
@@ -1427,7 +1427,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
-                                        "colour": "ff665d50", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "HZ = FREE / SYNC = BEAT"
                                 }
@@ -1447,7 +1447,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
-                                        "colour": "ff665d50", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "0 = OFF / 100 = FULL PULSE"
                                 }
@@ -1467,7 +1467,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
-                                        "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "SYNC PULSES DURING PLAYBACK / MIX ON MAIN"
                                 }
@@ -1487,7 +1487,7 @@
                                     "textStyle": {
                                         "version": 1,
                                         "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
-                                        "colour": "ff665d50", "justification": "right verticallyCentred", "case": "Original"
+                                        "colour": "ffa6a096", "justification": "right verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "DOUBLE-TAP TO EDIT"
                                 }
@@ -1508,15 +1508,15 @@
                     "version": 2, "actions": [],
                     "backgroundData": {
                         "version": 1,
-                        "focussed": {"version": 1, "colour": "ffede1c9", "image": "background.png"},
-                        "unfocussed": {"version": 1, "colour": "ffede1c9", "image": "background.png"}
+                        "focussed": {"version": 1, "colour": "ff121417", "image": "background.png"},
+                        "unfocussed": {"version": 1, "colour": "ff121417", "image": "background.png"}
                     },
                     "ignoreMousePresses": false, "disableCoarseDataWheel": false,
                     "componentsData": [
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "title", "type": "Label", "data": {
-                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"},
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"},
                                 "type": "Text", "handleName": "Parameter 0", "text": "REVERSE ECHO"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "92 62 760 72"}
@@ -1524,7 +1524,7 @@
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "subtitle", "type": "Label", "data": {
-                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 18.0}, "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"},
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 18.0}, "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"},
                                 "type": "Text", "handleName": "Parameter 0", "text": "PLAY A PHRASE. LEAVE SOME SPACE."}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 650 28"}
@@ -1532,7 +1532,7 @@
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "brand", "type": "Label", "data": {
-                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0}, "colour": "ff801e35", "justification": "right verticallyCentred", "case": "Original"},
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0}, "colour": "ffe25570", "justification": "right verticallyCentred", "case": "Original"},
                                 "type": "Text", "handleName": "Parameter 0", "text": "MPC GUITAR"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "890 84 290 36"}
@@ -1564,7 +1564,7 @@
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "sync hint", "type": "Label", "data": {
-                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0}, "colour": "ff665d50", "justification": "left verticallyCentred", "case": "Original"},
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0}, "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"},
                                 "type": "Text", "handleName": "Parameter 0", "text": "D = DOTTED / T = TRIPLET / MIX ON MAIN"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 562 680 28"}
@@ -1572,7 +1572,7 @@
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "edit hint", "type": "Label", "data": {
-                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0}, "colour": "ff665d50", "justification": "right verticallyCentred", "case": "Original"},
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0}, "colour": "ffa6a096", "justification": "right verticallyCentred", "case": "Original"},
                                 "type": "Text", "handleName": "Parameter 0", "text": "DOUBLE-TAP TO EDIT"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "800 562 380 28"}
@@ -1593,12 +1593,12 @@
                         "version": 1,
                         "focussed": {
                             "version": 1,
-                            "colour": "ffede1c9",
+                            "colour": "ff121417",
                             "image": "background.png"
                         },
                         "unfocussed": {
                             "version": 1,
-                            "colour": "ffede1c9",
+                            "colour": "ff121417",
                             "image": "background.png"
                         }
                     },
@@ -1621,7 +1621,7 @@
                                             "style": "Bold",
                                             "height": 58.0
                                         },
-                                        "colour": "ff282825",
+                                        "colour": "ffeceae4",
                                         "justification": "left verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1659,7 +1659,7 @@
                                             "style": "Regular",
                                             "height": 18.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "left verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1697,7 +1697,7 @@
                                             "style": "Bold",
                                             "height": 24.0
                                         },
-                                        "colour": "ff801e35",
+                                        "colour": "ffe25570",
                                         "justification": "right verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1793,7 +1793,7 @@
                                             "style": "Regular",
                                             "height": 15.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1831,7 +1831,7 @@
                                             "style": "Regular",
                                             "height": 15.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1869,7 +1869,7 @@
                                             "style": "Regular",
                                             "height": 16.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "left verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1907,7 +1907,7 @@
                                             "style": "Regular",
                                             "height": 16.0
                                         },
-                                        "colour": "ff665d50",
+                                        "colour": "ffa6a096",
                                         "justification": "right verticallyCentred",
                                         "case": "Original"
                                     },
@@ -1941,26 +1941,26 @@
                     "version": 2, "actions": [],
                     "backgroundData": {
                         "version": 1,
-                        "focussed": {"version": 1, "colour": "ffede1c9", "image": "background.png"},
-                        "unfocussed": {"version": 1, "colour": "ffede1c9", "image": "background.png"}
+                        "focussed": {"version": 1, "colour": "ff121417", "image": "background.png"},
+                        "unfocussed": {"version": 1, "colour": "ff121417", "image": "background.png"}
                     },
                     "ignoreMousePresses": false, "disableCoarseDataWheel": false,
                     "componentsData": [
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "SIGNAL CHAIN"}},
+                            "componentData": {"version": 1, "name": "title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 58.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "SIGNAL CHAIN"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "92 62 760 72"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "subtitle", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 24.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Tap a stage for details. Pages do not change routing."}},
+                            "componentData": {"version": 1, "name": "subtitle", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 24.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Tap a stage for details. Pages do not change routing."}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 950 28"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "brand", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0}, "colour": "ff801e35", "justification": "right verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "MPC GUITAR"}},
+                            "componentData": {"version": 1, "name": "brand", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0}, "colour": "ffe25570", "justification": "right verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "MPC GUITAR"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "890 84 290 36"}
                         },
@@ -1972,13 +1972,13 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "dry path", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 24.0}, "colour": "ff282825", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Original dry input → Mix (unchanged)"}},
+                            "componentData": {"version": 1, "name": "dry path", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 24.0}, "colour": "ffeceae4", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Original dry input → Mix (unchanged)"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "472 166 712 30"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "input", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0}, "colour": "ff801e35", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "INPUT / STEREO"}},
+                            "componentData": {"version": 1, "name": "input", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0}, "colour": "ffe25570", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "INPUT / STEREO"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 166 264 30"}
                         },
@@ -1990,13 +1990,13 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "wah title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Touch Wah"}},
+                            "componentData": {"version": 1, "name": "wah title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Touch Wah"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "108 212 224 40"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "wah value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Sweep ]/Parameter 5"}},
+                            "componentData": {"version": 1, "name": "wah value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Sweep ]/Parameter 5"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "108 254 224 34"}
                         },
@@ -2008,13 +2008,13 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "drive title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Drive"}},
+                            "componentData": {"version": 1, "name": "drive title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Drive"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "388 212 224 40"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "drive value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Drive ]/Parameter 13"}},
+                            "componentData": {"version": 1, "name": "drive value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Drive ]/Parameter 13"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "388 254 224 34"}
                         },
@@ -2026,13 +2026,13 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "cab title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Cab IR"}},
+                            "componentData": {"version": 1, "name": "cab title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Cab IR"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "668 212 224 40"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "cab value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 3", "text": "Tap for full IR name"}},
+                            "componentData": {"version": 1, "name": "cab value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 3", "text": "Tap for full IR name"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "668 254 224 34"}
                         },
@@ -2044,19 +2044,19 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "gain tone title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Gain / Tone"}},
+                            "componentData": {"version": 1, "name": "gain tone title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Gain / Tone"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "948 212 224 40"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "gain value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithSuffix[ dB]/Parameter 0"}},
+                            "componentData": {"version": 1, "name": "gain value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithSuffix[ dB]/Parameter 0"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "948 254 100 34"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "tone value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Tone ]/Parameter 1"}},
+                            "componentData": {"version": 1, "name": "tone value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Tone ]/Parameter 1"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "1056 254 116 34"}
                         },
@@ -2092,73 +2092,73 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "mix title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Mix / Out"}},
+                            "componentData": {"version": 1, "name": "mix title", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 30.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Mix / Out"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "860 332 312 40"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "mix value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithSuffix[% wet]/Parameter 2"}},
+                            "componentData": {"version": 1, "name": "mix value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithSuffix[% wet]/Parameter 2"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "860 374 312 34"}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "wah explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "TOUCH WAH · Edit on WAH. Original input opens the filter. Sweep Off passes audio unchanged."}},
+                            "componentData": {"version": 1, "name": "wah explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "TOUCH WAH · Edit on WAH. Original input opens the filter. Sweep Off passes audio unchanged."}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/0/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "cab explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "CAB IR · Edit on MAIN. Direct bypasses only the cabinet. Selected IR:"}},
+                            "componentData": {"version": 1, "name": "cab explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "CAB IR · Edit on MAIN. Direct bypasses only the cabinet. Selected IR:"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/1/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "full cab name", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 26.0}, "colour": "ff801e35", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "Parameter 3"}},
+                            "componentData": {"version": 1, "name": "full cab name", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 26.0}, "colour": "ffe25570", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "Parameter 3"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 454 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/1/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "drive explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "DRIVE · Edit on DRIVE. Clips only the highs, before the cab. Off = bypass."}},
+                            "componentData": {"version": 1, "name": "drive explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "DRIVE · Edit on DRIVE. Clips only the highs, before the cab. Off = bypass."}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/6/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "drive blend value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 26.0}, "colour": "ff801e35", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Blend ]/Parameter 14"}},
+                            "componentData": {"version": 1, "name": "drive blend value", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 26.0}, "colour": "ffe25570", "justification": "left verticallyCentred", "case": "Original"}, "type": "Value", "handleName": "WithPrefix[Blend ]/Parameter 14"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 454 1088 34", "additionalInvalidatingHandles": ["IndexedEnabling/6/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "gain tone explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "GAIN / TONE · Edit on MAIN. Wet gain, then low-pass tone. Dry input is unchanged."}},
+                            "componentData": {"version": 1, "name": "gain tone explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "GAIN / TONE · Edit on MAIN. Wet gain, then low-pass tone. Dry input is unchanged."}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/2/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "trem explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "TREMOLO · Edit on TREM. Before: record the pulse. After: pulse live audio + tails. Sync follows the playhead."}},
+                            "componentData": {"version": 1, "name": "trem explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "TREMOLO · Edit on TREM. Before: record the pulse. After: pulse live audio + tails. Sync follows the playhead."}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/3/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "reverse explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "REVERSE · Edit on REVERSE. Original input ducks echoes only. Sync uses BPM, even when stopped."}},
+                            "componentData": {"version": 1, "name": "reverse explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "REVERSE · Edit on REVERSE. Original input ducks echoes only. Sync uses BPM, even when stopped."}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/4/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "mix explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "MIX / OUT · Edit on MAIN. Always last: blends the complete wet chain with untouched input."}},
+                            "componentData": {"version": 1, "name": "mix explanation", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 26.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "MIX / OUT · Edit on MAIN. Always last: blends the complete wet chain with untouched input."}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 420 1088 68", "additionalInvalidatingHandles": ["IndexedEnabling/5/7/Local/7/chain_stage"]}
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "order caption", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "TREMOLO POSITION · Q-Link 13 / data wheel / Enter"}},
+                            "componentData": {"version": 1, "name": "order caption", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": 24.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "TREMOLO POSITION · Q-Link 13 / data wheel / Enter"}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 492 1088 30"}
                         },
@@ -2170,7 +2170,7 @@
                         },
                         {
                             "version": 2,
-                            "componentData": {"version": 1, "name": "switch warning", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 24.0}, "colour": "ff282825", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Order changes clear echo tails."}},
+                            "componentData": {"version": 1, "name": "switch warning", "type": "Label", "data": {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 24.0}, "colour": "ffeceae4", "justification": "left verticallyCentred", "case": "Original"}, "type": "Text", "handleName": "Parameter 0", "text": "Order changes clear echo tails."}},
                             "handle remapping": {"version": 1, "map": []},
                             "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "952 524 232 64"}
                         },

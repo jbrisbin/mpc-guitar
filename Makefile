@@ -3,7 +3,7 @@ SDK := vendor/mpc-plugin-builder-sdk
 PROJECT := plugins/MPC Guitar
 NATIVE_EXT := $(if $(filter Darwin,$(shell uname -s)),dylib,so)
 
-.PHONY: all setup build native test validate package
+.PHONY: all setup build native test validate package clean
 
 all: build
 
@@ -27,3 +27,6 @@ validate: build
 package: build
 	$(MAKE) test
 	$(PYTHON) $(SDK)/tools/package.py "$(PROJECT)"
+
+clean:
+	rm -rf "$(PROJECT)/build" "$(PROJECT)/dist" "$(PROJECT)/dsp/target"
