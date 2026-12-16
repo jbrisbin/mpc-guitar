@@ -273,7 +273,7 @@
                                     "showWhenDataModelInvalid": "Show",
                                     "whenVisible": "Always",
                                     "boundsType": "Absolute",
-                                    "bounds": "44 56 152 152"
+                                    "bounds": "44 50 152 152"
                                 }
                             },
                             {
@@ -310,7 +310,7 @@
                                     "showWhenDataModelInvalid": "Show",
                                     "whenVisible": "Always",
                                     "boundsType": "Absolute",
-                                    "bounds": "12 214 216 44"
+                                    "bounds": "12 206 216 44"
                                 }
                             }
                         ]
@@ -448,7 +448,7 @@
                                     "showWhenDataModelInvalid": "Show",
                                     "whenVisible": "Always",
                                     "boundsType": "Absolute",
-                                    "bounds": "44 56 152 152"
+                                    "bounds": "44 50 152 152"
                                 }
                             },
                             {
@@ -485,7 +485,7 @@
                                     "showWhenDataModelInvalid": "Show",
                                     "whenVisible": "Always",
                                     "boundsType": "Absolute",
-                                    "bounds": "12 214 216 44"
+                                    "bounds": "12 206 216 44"
                                 }
                             }
                         ]
@@ -692,7 +692,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 18.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "left verticallyCentred",
@@ -713,7 +713,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "96 134 650 28"
+                                "bounds": "96 134 650 30"
                             }
                         },
                         {
@@ -768,7 +768,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 16.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "right verticallyCentred",
@@ -789,7 +789,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "890 122 290 26"
+                                "bounds": "890 122 290 28"
                             }
                         },
                         {
@@ -835,7 +835,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 15.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
@@ -856,7 +856,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "112 478 216 24"
+                                "bounds": "112 474 216 28"
                             }
                         },
                         {
@@ -902,7 +902,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 15.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
@@ -923,7 +923,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "392 442 216 24"
+                                "bounds": "392 438 216 28"
                             }
                         },
                         {
@@ -969,7 +969,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 15.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
@@ -990,7 +990,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "672 506 216 24"
+                                "bounds": "672 502 216 28"
                             }
                         },
                         {
@@ -1036,7 +1036,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 15.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
@@ -1057,7 +1057,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "952 474 216 24"
+                                "bounds": "952 470 216 28"
                             }
                         },
                         {
@@ -1074,7 +1074,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 16.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "left verticallyCentred",
@@ -1082,7 +1082,7 @@
                                     },
                                     "type": "Text",
                                     "handleName": "Parameter 0",
-                                    "text": "GAIN  /  TONE  /  MIX  /  CAB"
+                                    "text": "Gain · Tone · Mix · Cab"
                                 }
                             },
                             "handle remapping": {
@@ -1095,7 +1095,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "96 562 380 28"
+                                "bounds": "96 562 380 30"
                             }
                         },
                         {
@@ -1112,7 +1112,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 16.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "right verticallyCentred",
@@ -1120,7 +1120,7 @@
                                     },
                                     "type": "Text",
                                     "handleName": "Parameter 0",
-                                    "text": "DRAG TO ADJUST  /  DOUBLE-TAP TO EDIT"
+                                    "text": "Drag to adjust · double-tap to edit"
                                 }
                             },
                             "handle remapping": {
@@ -1133,7 +1133,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "580 562 600 28"
+                                "bounds": "580 562 600 30"
                             }
                         }
                     ]
@@ -1182,7 +1182,7 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 18.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "PICK HARDER. OPEN UP."
@@ -1191,7 +1191,7 @@
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 650 28"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 650 30"
                             }
                         },
                         {
@@ -1246,16 +1246,16 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
                                     },
-                                    "type": "Text", "handleName": "Parameter 0", "text": "HOW EASILY IT OPENS"
+                                    "type": "Text", "handleName": "Parameter 0", "text": "How easily it opens"
                                 }
                             },
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "372 486 216 24"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "368 474 224 28"
                             }
                         },
                         {
@@ -1266,16 +1266,16 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
                                     },
-                                    "type": "Text", "handleName": "Parameter 0", "text": "0 = OFF / TURN UP TO WAH"
+                                    "type": "Text", "handleName": "Parameter 0", "text": "0 = off · turn up"
                                 }
                             },
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "692 486 216 24"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "688 474 224 28"
                             }
                         },
                         {
@@ -1286,16 +1286,16 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"
                                     },
-                                    "type": "Text", "handleName": "Parameter 0", "text": "DRY/WET MIX STAYS ON MAIN"
+                                    "type": "Text", "handleName": "Parameter 0", "text": "Dry/wet mix is on MAIN"
                                 }
                             },
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 562 470 28"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 562 470 30"
                             }
                         },
                         {
@@ -1306,16 +1306,16 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "right verticallyCentred", "case": "Original"
                                     },
-                                    "type": "Text", "handleName": "Parameter 0", "text": "DRAG TO ADJUST / DOUBLE-TAP TO EDIT"
+                                    "type": "Text", "handleName": "Parameter 0", "text": "Drag to adjust · double-tap to edit"
                                 }
                             },
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "580 562 600 28"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "580 562 600 30"
                             }
                         }
                     ]
@@ -1362,7 +1362,7 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 18.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"
                                     },
                                     "type": "Text", "handleName": "Parameter 0", "text": "FREE TO PULSE. LOCK TO THE BEAT."
@@ -1371,7 +1371,7 @@
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 650 28"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 650 30"
                             }
                         },
                         {
@@ -1426,16 +1426,16 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
                                     },
-                                    "type": "Text", "handleName": "Parameter 0", "text": "HZ = FREE / SYNC = BEAT"
+                                    "type": "Text", "handleName": "Parameter 0", "text": "Hz free · Sync beat"
                                 }
                             },
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "372 486 216 24"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "368 474 224 28"
                             }
                         },
                         {
@@ -1446,16 +1446,16 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 15.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "horizontallyCentred verticallyCentred", "case": "Original"
                                     },
-                                    "type": "Text", "handleName": "Parameter 0", "text": "0 = OFF / 100 = FULL PULSE"
+                                    "type": "Text", "handleName": "Parameter 0", "text": "0 = off · 100 = full"
                                 }
                             },
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "692 486 216 24"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "688 474 224 28"
                             }
                         },
                         {
@@ -1466,16 +1466,16 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"
                                     },
-                                    "type": "Text", "handleName": "Parameter 0", "text": "SYNC PULSES DURING PLAYBACK / MIX ON MAIN"
+                                    "type": "Text", "handleName": "Parameter 0", "text": "Sync follows playback · mix on MAIN"
                                 }
                             },
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 562 650 28"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 562 650 30"
                             }
                         },
                         {
@@ -1486,16 +1486,16 @@
                                     "version": 1,
                                     "textStyle": {
                                         "version": 1,
-                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0 },
+                                        "font": { "version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0 },
                                         "colour": "ffa6a096", "justification": "right verticallyCentred", "case": "Original"
                                     },
-                                    "type": "Text", "handleName": "Parameter 0", "text": "DOUBLE-TAP TO EDIT"
+                                    "type": "Text", "handleName": "Parameter 0", "text": "Double-tap to edit"
                                 }
                             },
                             "handle remapping": { "version": 1, "map": [] },
                             "bounds": {
                                 "version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "800 562 380 28"
+                                "whenVisible": "Always", "boundsType": "Absolute", "bounds": "800 562 380 30"
                             }
                         }
                     ]
@@ -1524,10 +1524,10 @@
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "subtitle", "type": "Label", "data": {
-                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 18.0}, "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"},
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0}, "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"},
                                 "type": "Text", "handleName": "Parameter 0", "text": "PLAY A PHRASE. LEAVE SOME SPACE."}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 650 28"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 134 650 30"}
                         },
                         {
                             "version": 2,
@@ -1564,18 +1564,18 @@
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "sync hint", "type": "Label", "data": {
-                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0}, "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"},
-                                "type": "Text", "handleName": "Parameter 0", "text": "D = DOTTED / T = TRIPLET / MIX ON MAIN"}},
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0}, "colour": "ffa6a096", "justification": "left verticallyCentred", "case": "Original"},
+                                "type": "Text", "handleName": "Parameter 0", "text": "D = dotted · T = triplet · mix on MAIN"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 562 680 28"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "96 562 680 30"}
                         },
                         {
                             "version": 2,
                             "componentData": {"version": 1, "name": "edit hint", "type": "Label", "data": {
-                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 16.0}, "colour": "ffa6a096", "justification": "right verticallyCentred", "case": "Original"},
-                                "type": "Text", "handleName": "Parameter 0", "text": "DOUBLE-TAP TO EDIT"}},
+                                "version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Regular", "height": 22.0}, "colour": "ffa6a096", "justification": "right verticallyCentred", "case": "Original"},
+                                "type": "Text", "handleName": "Parameter 0", "text": "Double-tap to edit"}},
                             "handle remapping": {"version": 1, "map": []},
-                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "800 562 380 28"}
+                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always", "boundsType": "Absolute", "bounds": "800 562 380 30"}
                         }
                     ]
                 },
@@ -1657,7 +1657,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 18.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "left verticallyCentred",
@@ -1678,7 +1678,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "96 134 650 28"
+                                "bounds": "96 134 650 30"
                             }
                         },
                         {
@@ -1791,7 +1791,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 15.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
@@ -1799,7 +1799,7 @@
                                     },
                                     "type": "Text",
                                     "handleName": "Parameter 0",
-                                    "text": "0 = OFF / TURN UP TO DRIVE"
+                                    "text": "0 = off · turn up"
                                 }
                             },
                             "handle remapping": {
@@ -1812,7 +1812,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "372 486 216 24"
+                                "bounds": "368 474 224 28"
                             }
                         },
                         {
@@ -1829,7 +1829,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 15.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "horizontallyCentred verticallyCentred",
@@ -1837,7 +1837,7 @@
                                     },
                                     "type": "Text",
                                     "handleName": "Parameter 0",
-                                    "text": "HOW MUCH OF THE HIGHS CLIP"
+                                    "text": "High-band clip mix"
                                 }
                             },
                             "handle remapping": {
@@ -1850,7 +1850,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "692 486 216 24"
+                                "bounds": "688 474 224 28"
                             }
                         },
                         {
@@ -1867,7 +1867,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 16.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "left verticallyCentred",
@@ -1875,7 +1875,7 @@
                                     },
                                     "type": "Text",
                                     "handleName": "Parameter 0",
-                                    "text": "CLEAN LOWS ALSO GO THROUGH THE CAB"
+                                    "text": "Clean lows also feed the cab"
                                 }
                             },
                             "handle remapping": {
@@ -1888,7 +1888,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "96 562 470 28"
+                                "bounds": "96 562 470 30"
                             }
                         },
                         {
@@ -1905,7 +1905,7 @@
                                             "version": 1,
                                             "name": "Titillium Web",
                                             "style": "Regular",
-                                            "height": 16.0
+                                            "height": 22.0
                                         },
                                         "colour": "ffa6a096",
                                         "justification": "right verticallyCentred",
@@ -1913,7 +1913,7 @@
                                     },
                                     "type": "Text",
                                     "handleName": "Parameter 0",
-                                    "text": "DRAG TO ADJUST / DOUBLE-TAP TO EDIT"
+                                    "text": "Drag to adjust · double-tap to edit"
                                 }
                             },
                             "handle remapping": {
@@ -1926,7 +1926,7 @@
                                 "showWhenDataModelInvalid": "Show",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "580 562 600 28"
+                                "bounds": "580 562 600 30"
                             }
                         }
                     ]

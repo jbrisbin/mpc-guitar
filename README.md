@@ -43,9 +43,9 @@ python3 tools/build.py
 
 Use `python` instead of `python3` if that is your Python command on Windows.
 Clone this repository normally; no Git submodules are required. `make setup`
-(or the first build) downloads SDK **1.1** into the ignored
+(or the first build) downloads SDK **1.2** into the ignored
 `vendor/mpc-plugin-builder-sdk/` directory and checks out revision
-`c2a720c87dd68cec2d95fe0382099f9b279c3707`, pinned in `tools/build.py`.
+`0e1866d2bb7d7527b4a1bde532aa754516bd0544`, pinned in `tools/build.py`.
 Subsequent builds verify that revision without accessing the network. A checkout
 at a different revision is rejected, not overwritten. This also lets the SDK
 and project use different Git object formats.
@@ -104,7 +104,7 @@ python3 vendor/mpc-plugin-builder-sdk/tools/package.py "plugins/MPC Guitar"
 
 For the native library paths, replace `.so` with `.dylib` on macOS; on Windows,
 use `host_sim.exe` and `.dll`. The zip is written to
-`plugins/MPC Guitar/dist/mpc-guitar-1.9.1-mpc.zip`.
+`plugins/MPC Guitar/dist/mpc-guitar-1.9.2-mpc.zip`.
 
 The native VST tests also supply controlled transport inputs to verify free
 tremolo and playhead sync through tempo changes, stops, seeks and reported

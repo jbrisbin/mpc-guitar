@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SDK_ROOT = ROOT / "vendor" / "mpc-plugin-builder-sdk"
 PROJECT = ROOT / "plugins" / "MPC Guitar"
 SDK_URL = "https://github.com/inmusic-software/mpc-plugin-builder-sdk.git"
-SDK_REVISION = "c2a720c87dd68cec2d95fe0382099f9b279c3707"
+SDK_REVISION = "0e1866d2bb7d7527b4a1bde532aa754516bd0544"
 IR_DIR = PROJECT / "irs"
 GENERATED_DIR = PROJECT / "build" / "generated"
 
